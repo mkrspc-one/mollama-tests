@@ -26,8 +26,8 @@ import {
     isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch,
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
-import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier } from '../../server/controllers/ai.controller.js';
+import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile } from '../../server/models/ai.model.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -5067,6 +5067,28 @@ describe('Chat endpoints', () => {
                 expect(words[0].skill.id).toBe('marketing-cold-email');
             });
 
+            test('a reranker puts the top skills in order, without changing which match, and its failure leaves the order as it was', async () => {
+                const skills = pick('marketing-cold-email', 'anthropic-pptx', 'marketing-copywriting', 'engineering-grilling');
+                const plain = await searchSkills(skills, 'help me with outreach to new prospects', { limit: 4 });
+                const seen = [];
+                setSkillRerank(async (request, texts) => {
+                    seen.push({ request, texts });
+                    return texts.map((text) => (text.startsWith('Grilling:') ? 10 : 0));
+                });
+                try {
+                    const ordered = await searchSkills(skills, 'help me with outreach to new prospects', { limit: 4 });
+                    expect(ordered[0].skill.id).toBe('engineering-grilling');
+                    expect(seen[0].request).toBe('help me with outreach to new prospects');
+                    expect(seen[0].texts.find((text) => text.startsWith('Cold Email:'))).toContain(SKILLS.find((skill) => skill.id === 'marketing-cold-email').description);
+                    // Which skills match is the search's own call.
+                    expect(Object.fromEntries(ordered.map((hit) => [hit.skill.id, hit.matches]))).toEqual(Object.fromEntries(plain.map((hit) => [hit.skill.id, hit.matches])));
+                    setSkillRerank(async () => { throw new Error('no reranker'); });
+                    expect((await searchSkills(skills, 'help me with outreach to new prospects', { limit: 4 })).map((hit) => hit.skill.id)).toEqual(plain.map((hit) => hit.skill.id));
+                } finally {
+                    setSkillRerank(null);
+                }
+            });
+
             test('the library is indexed once into a file the server reads, and a changed piece waits for the next index', async () => {
                 const { default: fs } = await import('node:fs');
                 const { default: os } = await import('node:os');
@@ -5202,6 +5224,281 @@ describe('Chat endpoints', () => {
                 state.chatCalls.length = 0;
                 await send((await newChat({ model: 'qwen2.5-coder:7b' })).id, { content: 'How big is the kitchen?' });
                 expect(state.chatCalls.flatMap((call) => call.tools || []).some((tool) => tool.function.name === 'find_earlier')).toBe(false);
+            });
+
+            test('FilesystemOne folders are searched for credit once the person agrees, with a key of Mollama\'s own; a model asks first', async () => {
+                const kept = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET };
+                process.env.STRIPE_SECRET_KEY ||= 'sk_test_standin';
+                process.env.STRIPE_WEBHOOK_SECRET ||= 'whsec_standin';
+                const topics = ['weather', 'music', 'sport', 'travel', 'cooking', 'films', 'birds', 'trains'];
+                const fs1 = { files: {}, changed: {}, calls: [], grants: [], removed: false };
+                const at = (home) => {
+                    fs1.files = {
+                        [`${home}/Notes/garden.md`]: 'The soil pH in the back beds is 6.2 and the tomatoes are Black Krim.',
+                        [`${home}/Notes/kitchen.md`]: 'The kitchen budget is 14500 euros.',
+                        ...Object.fromEntries(topics.map((topic, n) => [`${home}/Notes/other-${n}.md`, `Number ${n}: a few words about ${topic}, nothing else.`]))
+                    };
+                };
+                const fake = async (url, options = {}) => {
+                    const address = new URL(url);
+                    const method = options.method || 'GET';
+                    const headers = options.headers || {};
+                    fs1.calls.push({ path: address.pathname, method, key: headers['X-FSOne-Key'] || null, cookie: headers.Cookie || '' });
+                    const keyed = headers['X-FSOne-Key'] === 'fso_testkey';
+                    if (address.pathname === '/api/v1/integrations' && method === 'POST') return json(201, { success: true, integration: { id: 'int-1' } });
+                    if (address.pathname === '/api/v1/integrations/int-1/inbound-key') return json(200, { success: true, inboundKey: 'fso_testkey' });
+                    if (address.pathname === '/api/v1/integrations/int-1/grants') {
+                        fs1.grants = JSON.parse(options.body).grants.map((grant) => grant.path);
+                        return json(200, { success: true });
+                    }
+                    if (address.pathname === '/api/v1/integrations/int-1' && method === 'DELETE') {
+                        fs1.removed = true;
+                        return json(200, { success: true });
+                    }
+                    if (address.pathname === '/api/v1/integrations/external/list') {
+                        if (!keyed) return json(401, { success: false });
+                        const folder = address.searchParams.get('path');
+                        const files = Object.entries(fs1.files).filter(([path]) => path.startsWith(`${folder}/`))
+                            .map(([path, text]) => ({ fileName: path.split('/').pop(), filePath: path, fileType: 'text', size: text.length, updatedAt: fs1.changed[path] || '2026-11-28T00:00:00.000Z' }));
+                        return json(200, { success: true, files, truncated: false });
+                    }
+                    if (address.pathname === '/api/v1/integrations/external/files') {
+                        if (!keyed) return json(401, { success: false });
+                        const path = address.searchParams.get('path');
+                        return json(200, { success: true, file: { fileName: path.split('/').pop(), filePath: path, content: fs1.files[path], contentEncoding: 'utf-8' } });
+                    }
+                    if (address.pathname.endsWith('/directory/contents')) {
+                        const folder = address.searchParams.get('filePath');
+                        return json(200, { success: true, contents: Object.entries(fs1.files).filter(([path]) => path.slice(0, path.lastIndexOf('/')) === folder).map(([path, text]) => ({ fileName: path.split('/').pop(), filePath: path, type: 'text', size: text.length })) });
+                    }
+                    return fakeFilesystemOne(url, options);
+                };
+                setFilesFetch(fake);
+                try {
+                    // Owners and admins only for now; anyone else is told it is not available.
+                    expect((await get('/file-search')).data.search.on).toBe(false);
+                    expect((await client.put('/api/v1/file-search', { folders: ['/Notes'] })).status).toBe(403);
+
+                    await testStartup.loginAsUser('admin');
+                    const owner = testStartup.admin.id;
+                    await addCredit(owner, 1000, { about: 'File search test credit' });
+                    // The estimate is read with the person's own session, before anything is set up on FilesystemOne.
+                    const estimate = (await post('/file-search/estimate', { folders: ['/Notes'] })).data;
+                    const folder = estimate.folders[0];
+                    expect(folder).toMatch(/\/Notes$/);
+                    at(folder.slice(0, -'/Notes'.length));
+                    const counted = (await post('/file-search/estimate', { folders: ['/Notes'] })).data;
+                    expect(counted.estimate).toMatchObject({ files: 10, pieces: 10 });
+                    expect(counted.notice).toMatch(/^This costs credit: 10 files, under 1¢ to index; searching is free\. Folders on your own computer can be searched free through the Mollama desktop app instead\.$/);
+                    expect(fs1.calls.some((call) => call.path.startsWith('/api/v1/integrations'))).toBe(false);
+
+                    // Agreed: an inbound-only integration is made with the person's session, its key kept sealed, and its
+                    // grants set to the folder; the folder is read with the key alone.
+                    const set = (await client.put('/api/v1/file-search', { folders: ['/Notes'] })).data.search;
+                    expect(set).toMatchObject({ on: true, folders: [folder] });
+                    expect(fs1.grants).toEqual([folder]);
+                    await indexFiles(owner);
+                    const shown = (await get('/file-search')).data.search;
+                    expect(shown).toMatchObject({ state: 'ready', files: 10, pieces: 10, problem: null });
+                    expect(fs1.calls.filter((call) => call.path.startsWith('/api/v1/integrations/external')).every((call) => call.key === 'fso_testkey' && !call.cookie)).toBe(true);
+                    const record = await FileSearch.findOne({ owner }).select('+key');
+                    expect(record.key).not.toContain('fso_testkey');
+                    expect(record.owed).toBeGreaterThan(0);
+                    expect((await IndexedFile.findOne({ owner, path: `${folder}/garden.md` })).pieces[0].numbers.length).toBe((await standIn(['x']))[0].length);
+
+                    // What bears on a request goes with it, under each file's path; small talk brings nothing.
+                    const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'What is the soil pH in the back beds?' });
+                    const system = state.chatCalls[0].messages[0].content;
+                    expect(system).toContain(`Passages from the user's FilesystemOne files that bear on the newest message, word for word, each under its file's path:\n[${folder}/garden.md]\nThe soil pH in the back beds is 6.2`);
+                    expect(system).not.toContain('Number 3:');
+                    const names = state.chatCalls[0].tools.map((tool) => tool.function.name);
+                    expect(names).toEqual(expect.arrayContaining(['find_in_my_files', 'index_my_folder']));
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'hello' });
+                    expect(state.chatCalls[0].messages[0].content).not.toContain('FilesystemOne files that bear');
+
+                    // A model searches itself, and asks before indexing another folder, with the cost and the free choice.
+                    setPermissionWait(60);
+                    state.chatCalls.length = 0;
+                    state.toolPlan = [[['find_in_my_files', { query: 'the soil back beds' }]], [['index_my_folder', { folder: '/Projects' }]]];
+                    const { events } = await send(chat.id, { content: 'look in my notes' });
+                    setPermissionWait(null);
+                    expect(state.chatCalls[1].messages.at(-1).content).toMatch(new RegExp(`^\\[${folder}/garden\\.md\\]\\nThe soil pH`));
+                    const asked = events.find((event) => event.type === 'permission');
+                    expect(asked.asks).toMatch(/^index \/.*\/Projects in your FilesystemOne files so it can be searched\. This costs credit: 0 files, under 1¢ to index; searching is free\. Folders on your own computer can be searched free through the Mollama desktop app instead\.$/);
+                    expect(fs1.grants).toEqual([folder]);
+
+                    // A changed file is read again and a removed one forgotten when the folders are checked.
+                    fs1.files[`${folder}/garden.md`] = 'The soil pH in the back beds is now 6.8.';
+                    fs1.changed[`${folder}/garden.md`] = '2026-11-29T00:00:00.000Z';
+                    delete fs1.files[`${folder}/kitchen.md`];
+                    await post('/file-search/check', {});
+                    await indexFiles(owner);
+                    expect((await IndexedFile.findOne({ owner, path: `${folder}/garden.md` })).pieces[0].text).toBe('The soil pH in the back beds is now 6.8.');
+                    expect(await IndexedFile.exists({ owner, path: `${folder}/kitchen.md` })).toBeNull();
+                    expect((await get('/file-search')).data.search).toMatchObject({ files: 9, pieces: 9 });
+
+                    // With too little credit nothing more is indexed, but searching is free and goes on.
+                    const { balance } = await balanceOf(owner);
+                    await charge(owner, balance - 10, { about: 'File search test: use up credit' });
+                    expect((await client.put('/api/v1/file-search', { folders: ['/Notes'] })).status).toBe(402);
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'What is the soil pH in the back beds?' });
+                    expect(state.chatCalls[0].messages[0].content).toContain('FilesystemOne files that bear');
+
+                    // Turning it off takes Mollama's integration away on FilesystemOne and forgets every piece.
+                    await remove('/file-search');
+                    expect(fs1.removed).toBe(true);
+                    expect(await IndexedFile.countDocuments({ owner })).toBe(0);
+                    expect(await FileSearch.exists({ owner })).toBeNull();
+                } finally {
+                    setPermissionWait(null);
+                    setFilesFetch(fakeFilesystemOne);
+                    for (const [name, value] of Object.entries(kept)) {
+                        if (value === undefined) delete process.env[name];
+                        else process.env[name] = value;
+                    }
+                }
+            });
+
+            test('a document too long to send whole is indexed: free on the person\'s own computer, on the server for credit once they agree', async () => {
+                const kept = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET };
+                process.env.STRIPE_SECRET_KEY ||= 'sk_test_standin';
+                process.env.STRIPE_WEBHOOK_SECRET ||= 'whsec_standin';
+                const usual = state.contextLength;
+                state.contextLength = 4096;
+                const gateway = { isOnline: deviceGateway.isOnline, canEmbed: deviceGateway.canEmbed, embed: deviceGateway.embed };
+                const filler = Array.from({ length: 24 }, (_, n) => `Section ${n}. ${'Ordinary wording about delivery and returns. '.repeat(12)}`);
+                filler[17] = 'Section 17. The warranty lasts 27 months from the day of purchase.';
+                const long = Buffer.from(filler.join('\n\n'));
+                const attach = (chatId, name, index) => post(`/chats/${chatId}/attachments?name=${encodeURIComponent(name)}${index ? '&index=true' : ''}`, long, { headers: { 'Content-Type': 'application/octet-stream' } });
+                try {
+                    await testStartup.loginAsUser('admin');
+                    const owner = testStartup.admin.id;
+                    await addCredit(owner, 1000, { about: 'Document indexing test credit' });
+                    const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+
+                    // No computer of theirs can index it, so the server would, for credit: they are asked first.
+                    const asked = await attach(chat.id, 'warranty.txt', false);
+                    expect(asked.status).toBe(409);
+                    expect(asked.data).toMatchObject({ code: 'INDEX_NEEDS_AGREEMENT', estimate: { pieces: expect.any(Number) } });
+                    expect(asked.data.message).toMatch(/costs credit: .*With the Mollama desktop app open on one of your computers, it is indexed there for free\.$/);
+                    const agreed = await attach(chat.id, 'warranty.txt', true);
+                    expect(agreed.status).toBe(201);
+                    expect(agreed.data.indexed).toBe('server');
+                    expect(agreed.data.chat.pendingAttachments[0]).toMatchObject({ name: 'warranty.txt', indexed: 'server' });
+                    await indexFiles(owner);
+                    const held = await IndexedFile.findOne({ owner, path: { $regex: `^chat:${chat.id}:` } });
+                    expect(held.count).toBeGreaterThanOrEqual(8);
+                    expect(held.pieces.every((piece) => piece.numbers?.length > 0)).toBe(true);
+                    expect((await FileSearch.findOne({ owner })).owed).toBeGreaterThan(0);
+
+                    // The reply is sent the passages that bear on the question, not the whole document.
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'How many months does the warranty last from the day of purchase?' });
+                    const sent = state.chatCalls[0].messages;
+                    expect(sent[0].content).toContain('Passages from the long documents attached to this chat that bear on the newest message, word for word, each under its document\'s name:\n[warranty.txt]\nSection 17. The warranty lasts 27 months');
+                    expect(sent.at(-1).content).toMatch(/^Document "warranty\.txt" \([\d,]+ characters, too long to send whole/);
+                    expect(sent.at(-1).content).not.toContain('Ordinary wording about delivery');
+
+                    // With a computer of theirs whose desktop app can index, it is indexed there for free, without asking.
+                    const computer = await Device.create({ name: 'Desk', hostname: 'desk', kind: 'companion', registeredBy: owner, keyHash: 'x' });
+                    const embedded = [];
+                    deviceGateway.isOnline = (id) => String(id) === computer.id || gateway.isOnline.call(deviceGateway, id);
+                    deviceGateway.canEmbed = (id) => String(id) === computer.id;
+                    deviceGateway.embed = async (id, texts) => {
+                        embedded.push(texts.length);
+                        return (await standIn(texts)).map((vector) => Buffer.from(Int8Array.from(vector, (value) => Math.round(value * 127)).buffer));
+                    };
+                    const owed = (await FileSearch.findOne({ owner })).owed;
+                    const other = await newChat({ model: 'qwen2.5-coder:7b' });
+                    const free = await attach(other.id, 'warranty.txt', false);
+                    expect(free.status).toBe(201);
+                    expect(free.data.indexed).toBe('device');
+                    for (let tries = 0; tries < 100 && !(await IndexedFile.findOne({ owner, path: { $regex: `^chat:${other.id}:` } }))?.pieces[0]?.numbers; tries += 1) await wait(20);
+                    expect(embedded.reduce((sum, count) => sum + count, 0)).toBeGreaterThanOrEqual(8);
+                    expect((await IndexedFile.findOne({ owner, path: { $regex: `^chat:${other.id}:` } })).pieces[0].numbers.length).toBeGreaterThan(0);
+                    expect((await FileSearch.findOne({ owner })).owed).toBe(owed);
+
+                    // Taking the document off before sending forgets its pieces.
+                    await remove(`/chats/${other.id}/attachments/${free.data.chat.pendingAttachments[0].id}`);
+                    expect(await IndexedFile.exists({ owner, path: { $regex: `^chat:${other.id}:` } })).toBeNull();
+                    await Device.deleteOne({ _id: computer._id });
+                } finally {
+                    Object.assign(deviceGateway, gateway);
+                    state.contextLength = usual;
+                    for (const [name, value] of Object.entries(kept)) {
+                        if (value === undefined) delete process.env[name];
+                        else process.env[name] = value;
+                    }
+                }
+            });
+
+            test('a long file from the person\'s own computer stays on that computer: kept, searched and forgotten there, sent again when it is back', async () => {
+                const usual = state.contextLength;
+                state.contextLength = 4096;
+                const gateway = { isOnline: deviceGateway.isOnline, canEmbed: deviceGateway.canEmbed, canKeep: deviceGateway.canKeep, keep: deviceGateway.keep, search: deviceGateway.search, forget: deviceGateway.forget };
+                const filler = Array.from({ length: 24 }, (_, n) => `Section ${n}. ${'Ordinary wording about delivery and returns. '.repeat(12)}`);
+                filler[17] = 'Section 17. The warranty lasts 27 months from the day of purchase.';
+                const long = Buffer.from(filler.join('\n\n'));
+                try {
+                    await testStartup.loginAsUser('admin');
+                    const owner = testStartup.admin.id;
+                    const computer = await Device.create({ name: 'Desk', hostname: 'desk', kind: 'companion', registeredBy: owner, keyHash: 'x' });
+                    const kept = [];
+                    const searched = [];
+                    const forgotten = [];
+                    let reachable = false;
+                    deviceGateway.isOnline = (id) => String(id) === computer.id || gateway.isOnline.call(deviceGateway, id);
+                    deviceGateway.canEmbed = (id) => String(id) === computer.id;
+                    deviceGateway.canKeep = (id) => String(id) === computer.id;
+                    deviceGateway.keep = async (id, key, name, texts) => {
+                        if (!reachable) throw new Error('The computer dropped out');
+                        kept.push({ id: String(id), key, name, count: texts.length });
+                    };
+                    deviceGateway.search = async (id, keys, query, rules) => {
+                        searched.push({ id: String(id), keys, query, rules });
+                        return [{ key: keys[0], name: 'warranty.txt', at: 17, text: 'Section 17. The warranty lasts 27 months from the day of purchase.' }];
+                    };
+                    deviceGateway.forget = async (id, keys) => { forgotten.push({ id: String(id), keys }); };
+
+                    // Its computer drops out as it is attached: nothing is put on the server, and the pieces wait for it.
+                    const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                    const attached = await post(`/chats/${chat.id}/attachments?name=warranty.txt`, long, { headers: { 'Content-Type': 'application/octet-stream' } });
+                    expect(attached.status).toBe(201);
+                    expect(attached.data).toMatchObject({ indexed: 'device', kept: 'device' });
+                    expect(attached.data.chat.pendingAttachments[0]).toMatchObject({ name: 'warranty.txt', indexed: 'device', kept: 'device' });
+                    const key = `chat:${chat.id}:${attached.data.chat.pendingAttachments[0].id}`;
+                    for (let tries = 0; tries < 20; tries += 1) await wait(10);
+                    expect(kept).toEqual([]);
+                    expect(await IndexedFile.exists({ owner, path: key })).toBeNull();
+
+                    // Back online, the computer is sent the pieces it missed.
+                    reachable = true;
+                    deviceGateway.emit('online', computer.id, {}, false);
+                    for (let tries = 0; tries < 100 && kept.length === 0; tries += 1) await wait(20);
+                    expect(kept).toEqual([{ id: computer.id, key, name: 'warranty.txt', count: expect.any(Number) }]);
+                    expect(kept[0].count).toBeGreaterThanOrEqual(8);
+                    expect(await IndexedFile.exists({ owner, path: key })).toBeNull();
+
+                    // The reply is sent what the computer found, searched there with the server's own rules.
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'How many months does the warranty last from the day of purchase?' });
+                    expect(searched).toEqual([{ id: computer.id, keys: [key], query: 'How many months does the warranty last from the day of purchase?', rules: expect.objectContaining({ lift: expect.any(Number), floor: expect.any(Number), limit: expect.any(Number) }) }]);
+                    const sent = state.chatCalls[0].messages;
+                    expect(sent[0].content).toContain('[warranty.txt]\nSection 17. The warranty lasts 27 months');
+                    expect(sent.at(-1).content).not.toContain('Ordinary wording about delivery');
+
+                    // Deleting the chat tells the computer to forget it.
+                    await remove(`/chats/${chat.id}`);
+                    expect(forgotten).toEqual([{ id: computer.id, keys: [key] }]);
+                    await Device.deleteOne({ _id: computer._id });
+                } finally {
+                    Object.assign(deviceGateway, gateway);
+                    state.contextLength = usual;
+                }
             });
         });
 
