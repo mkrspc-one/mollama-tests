@@ -26,8 +26,8 @@ import {
     isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch,
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
-import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank } from '../../server/controllers/ai.controller.js';
+import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject } from '../../server/models/ai.model.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -123,8 +123,8 @@ describe('Ollama error mapping', () => {
     });
 
     test('every code has a plain message that hides the raw error', () => {
-        // These details are written by Mollama itself and are shown: why a pool did not start, how much memory a model needs, why a rental ended.
-        for (const code of ERROR_CODES.filter((one) => !['POOL_FAILED', 'POOL_STOPPED', 'NOT_ENOUGH_MEMORY', 'RENTAL_ENDED'].includes(one))) {
+        // These details are written by Mollama itself and are shown: why a pool did not start, how much memory a model needs, why a rental ended, what stops an Arena plan.
+        for (const code of ERROR_CODES.filter((one) => !['POOL_FAILED', 'POOL_STOPPED', 'NOT_ENOUGH_MEMORY', 'RENTAL_ENDED', 'ARENA_PLAN', 'ARENA_BUSY'].includes(one))) {
             const error = new OllamaError(code, 'raw internal text');
             expect(error.toJSON()).toEqual({ code, message: error.message, action: error.action });
             expect(JSON.stringify(error.toJSON())).not.toContain('raw internal text');
@@ -671,7 +671,7 @@ const fakeChat = (request) => {
         setTimeout(resolve, ms);
     });
     // A test may line up several replies, given one after another; otherwise every reply is the same.
-    const words = (state.replyPlan?.length > 0 ? state.replyPlan.shift() : state.chatReply).split(' ');
+    const words = (state.answerFor?.(request) ?? (state.replyPlan?.length > 0 ? state.replyPlan.shift() : state.chatReply)).split(' ');
 
     return {
         abort() {
@@ -7472,6 +7472,165 @@ describe('Chat endpoints', () => {
             expect((await get('/files/browse?path=docs')).status).toBe(400);
             expect((await get('/files/text?path=/docs//brief.md')).status).toBe(400);
             expect(filesCalls).toHaveLength(0);
+        });
+    });
+
+    describe('Arena runs', () => {
+        let device;
+        const MODEL = 'qwen2.5-coder:7b';
+        const lastOf = (request) => String(request.messages.at(-1)?.content || '');
+        const verdict = (id, value, reasons, notes = []) => `I read it. \`\`\`json ${JSON.stringify({ reviews: [{ step: id, verdict: value, reasons }], notes })} \`\`\``;
+        const project = async (plan, extra = {}) => (await post('/arena/projects', { name: 'Refund policy', plan, master: { model: MODEL, device, skills: '' }, messages: [{ from: 'person', text: 'Write a refund policy for a small shop.' }], ...extra })).data.project;
+        const finished = async (runId) => {
+            for (let tries = 0; tries < 400; tries += 1) {
+                const { data } = await get(`/arena/runs/${runId}`);
+                if (!['running', 'stopping', 'answering'].includes(data.run.status)) return data.run;
+                await wait(25);
+            }
+            throw new Error('The run did not finish');
+        };
+        beforeEach(async () => {
+            await testStartup.loginAsUser('admin');
+            await get('/devices');
+            device = String((await Device.findOne({ kind: 'local', service: 'ai-base' }))._id);
+        });
+        afterEach(() => { state.answerFor = null; state.loadHold = false; });
+
+        test('reads a plan: steps with their role, computer, model and permissions, connectors with their send-back limit, and groups', () => {
+            const { steps, links, groups } = arenaPlan('<Flow>\n  <Group id="g" label="Writing" />\n  <Node id="a" label="**Draft it**&#10;Write it." role="writer" device="d1" model="m1" skills="x,y" permissions="read,save" />\n  <Node id="b" label="Check" role="critic" device="d1" model="m2" changes="true" />\n  <Edge source="a" target="b" sendback="1" review="true" />\n  <Edge source="a" target="g" />\n</Flow>');
+            expect(steps).toEqual([
+                expect.objectContaining({ id: 'a', name: 'Draft it', instructions: '**Draft it**\nWrite it.', role: 'writer', acts: 'worker', group: 'g', device: 'd1', model: 'm1', skills: ['x', 'y'], permissions: ['read', 'save'], after: [] }),
+                expect.objectContaining({ id: 'b', acts: 'reviewer', group: null, permissions: ['act'], after: ['a'] })
+            ]);
+            expect(links).toEqual([{ from: 'a', to: 'b', review: true, sendBack: 1, passes: 'full' }]);
+            expect(groups).toEqual([{ id: 'g', name: 'Writing' }]);
+        });
+
+        test('a plan runs in connector order: the master reviews each result, work goes back at most as the connector says, notes reach later steps, then the master answers', async () => {
+            await testStartup.loginAsUser('admin');
+            const plan = `<Flow>\n  <Node id="draft" label="**Draft**&#10;Write a short refund policy." role="writer" device="${device}" model="${MODEL}" />\n  <Node id="edit" label="**Edit**&#10;Tighten the policy." role="editor" device="${device}" model="${MODEL}" />\n  <Edge source="draft" target="edit" sendback="1" />\n</Flow>`;
+            const asked = [];
+            state.answerFor = (request) => {
+                const last = lastOf(request);
+                if (last.startsWith('REVIEW.')) {
+                    const id = last.match(/STEP "([^"]+)"/)[1];
+                    asked.push(`review:${id}`);
+                    return id === 'draft' ? verdict(id, 'send_back', 'It needs the 30 day window.', ['Say 30 days.']) : verdict(id, 'accept', 'Clear and complete.');
+                }
+                if (last.startsWith('ALL STEPS ARE DONE')) { asked.push('final'); return 'Refunds within 30 days, no questions asked.'; }
+                if (last.startsWith('Your result was sent back')) { asked.push('again:draft'); return 'Draft two with 30 days.'; }
+                const step = last.match(/YOUR STEP: (\w+)/)?.[1];
+                asked.push(`work:${step}`);
+                return step === 'Draft' ? 'Draft one.' : 'The edited policy.';
+            };
+            const made = await project(plan);
+            const started = await post(`/arena/projects/${made.id}/runs`, {});
+            expect(started.status).toBe(201);
+            const run = await finished(started.data.run.id);
+            expect(asked).toEqual(['work:Draft', 'review:draft', 'again:draft', 'review:draft', 'work:Edit', 'review:edit', 'final']);
+            expect(run.status).toBe('done');
+            expect(run.final).toBe('Refunds within 30 days, no questions asked.');
+            const draft = run.steps.find((step) => step.id === 'draft');
+            expect(draft).toMatchObject({ state: 'done', tries: 2, accepted: false, result: 'Draft two with 30 days.', reviewer: 'master' });
+            expect(draft.log.map((entry) => entry.kind)).toEqual(['draft', 'review', 'draft', 'kept']);
+            expect(run.steps.find((step) => step.id === 'edit')).toMatchObject({ state: 'done', accepted: true });
+            expect(run.notes.map((note) => note.text)).toContain('Say 30 days.');
+            // The editor was handed the draft, marked as not fully accepted, with the run's notes.
+            const editCall = state.chatCalls.find((request) => lastOf(request).includes('YOUR STEP: Edit'));
+            expect(lastOf(editCall)).toContain('[Draft, kept without being fully accepted]\nDraft two with 30 days.');
+            expect(lastOf(editCall)).toContain('- Say 30 days.');
+            // The chats the Arena answered in are never listed with the person's chats; the project shows it ran.
+            const listed = (await get('/chats')).data.chats.map((chat) => chat.title);
+            expect(listed.some((title) => title.startsWith('Arena · '))).toBe(false);
+            expect((await get(`/arena/projects/${made.id}`)).data.project).toMatchObject({ phase: 'ran', running: null });
+            expect((await get(`/arena/projects/${made.id}/runs`)).data.runs).toHaveLength(1);
+        });
+
+        test('a reviewer step connected after a step reviews it instead of the master, and a group\'s manager reviews its own steps', async () => {
+            await testStartup.loginAsUser('admin');
+            const plan = `<Flow>\n  <Group id="g" label="Research" />\n  <Node id="find" label="Find sources" role="researcher" device="${device}" model="${MODEL}" group="g" />\n  <Node id="lead" label="Lead the research" role="manager" device="${device}" model="${MODEL}" group="g" />\n  <Node id="write" label="Write it up" role="writer" device="${device}" model="${MODEL}" />\n  <Node id="check" label="Check the facts" role="fact-checker" device="${device}" model="${MODEL}" />\n  <Edge source="find" target="write" />\n  <Edge source="write" target="check" />\n</Flow>`;
+            const reviewers = [];
+            state.answerFor = (request) => {
+                const last = lastOf(request);
+                const system = String(request.messages[0]?.content || '');
+                if (last.startsWith('REVIEW.')) {
+                    const id = last.match(/STEP "([^"]+)"/)[1];
+                    reviewers.push([id, system.includes('You review work done by other models') ? 'reviewer' : system.includes('master model') ? 'master' : 'other']);
+                    return verdict(id, 'accept', 'Good.');
+                }
+                if (last.startsWith('ALL STEPS ARE DONE')) return 'The answer.';
+                return 'Some work.';
+            };
+            const made = await project(plan);
+            const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+            expect(run.status).toBe('done');
+            expect(run.steps.find((step) => step.id === 'find').reviewer).toBe('lead');
+            expect(run.steps.find((step) => step.id === 'write').reviewer).toBe('check');
+            expect(reviewers).toEqual([['find', 'reviewer'], ['write', 'reviewer']]);
+        });
+
+        test('a plan that cannot run is refused with the step named, and a third run at once is refused; Stop now ends a run', async () => {
+            await testStartup.loginAsUser('admin');
+            const missing = await project(`<Flow>\n  <Node id="a" label="Do it" role="writer" device="${device}" />\n</Flow>`);
+            const refused = await post(`/arena/projects/${missing.id}/runs`, {});
+            expect(refused.status).toBe(400);
+            expect(refused.data).toMatchObject({ code: 'ARENA_PLAN', detail: 'Do it: Choose a model for this step.', problems: { a: ['Choose a model for this step.'] } });
+            const circle = await project(`<Flow>\n  <Node id="a" label="One" device="${device}" model="${MODEL}" />\n  <Node id="b" label="Two" device="${device}" model="${MODEL}" />\n  <Edge source="a" target="b" />\n  <Edge source="b" target="a" />\n</Flow>`);
+            expect((await post(`/arena/projects/${circle.id}/runs`, {})).data.problems.a).toContain('This step waits on itself through a circle of connectors.');
+
+            state.loadHold = true;
+            const plan = `<Flow>\n  <Node id="a" label="Write" role="writer" device="${device}" model="${MODEL}" />\n</Flow>`;
+            const first = await project(plan);
+            const second = await project(plan);
+            const third = await project(plan);
+            const one = await post(`/arena/projects/${first.id}/runs`, {});
+            expect((await post(`/arena/projects/${first.id}/runs`, {})).data.code).toBe('ARENA_RUNNING');
+            const two = await post(`/arena/projects/${second.id}/runs`, {});
+            const busy = await post(`/arena/projects/${third.id}/runs`, {});
+            expect(busy.status).toBe(409);
+            expect(busy.data).toMatchObject({ code: 'ARENA_BUSY', detail: '2 projects are running already. Wait for one to finish, or stop one.' });
+            for (const started of [one, two]) {
+                expect((await post(`/arena/runs/${started.data.run.id}/stop`, { now: true })).status).toBe(200);
+                const run = await finished(started.data.run.id);
+                expect(run.status).toBe('stopped');
+                expect(run.steps[0].state).toBe('stopped');
+            }
+            state.loadHold = false;
+        });
+
+        test('a run left going when the server stopped picks up from its finished steps', async () => {
+            await testStartup.loginAsUser('admin');
+            const owner = testStartup.admin.id;
+            const plan = `<Flow>\n  <Node id="a" label="First" role="writer" device="${device}" model="${MODEL}" />\n  <Node id="b" label="Second" role="writer" device="${device}" model="${MODEL}" />\n  <Edge source="a" target="b" />\n</Flow>`;
+            const made = await project(plan);
+            const { steps, links } = arenaPlan(plan);
+            const run = await ArenaRun.create({
+                owner, project: made.id, number: 1, plan, task: 'Write it.', links, status: 'running', master: { model: MODEL, device, skills: [] },
+                steps: steps.map((step) => ({ ...step, state: step.id === 'a' ? 'done' : 'working', tries: 1, accepted: step.id === 'a', result: step.id === 'a' ? 'First result.' : '', log: [], message: '' }))
+            });
+            state.answerFor = (request) => {
+                const last = lastOf(request);
+                if (last.startsWith('REVIEW.')) return verdict('b', 'accept', 'Fine.');
+                if (last.startsWith('ALL STEPS ARE DONE')) return 'Both parts.';
+                return 'Second result.';
+            };
+            expect(await resumeArenaRuns()).toBe(1);
+            const done = await finished(String(run._id));
+            expect(done.status).toBe('done');
+            expect(done.steps.map((step) => [step.id, step.state, step.result])).toEqual([['a', 'done', 'First result.'], ['b', 'done', 'Second result.']]);
+            const work = state.chatCalls.filter((request) => lastOf(request).includes('YOUR STEP:'));
+            expect(work).toHaveLength(1);
+            expect(lastOf(work[0])).toContain('[First]\nFirst result.');
+        });
+
+        test('another person can neither read nor start nor stop a project', async () => {
+            await testStartup.loginAsUser('admin');
+            const made = await project(`<Flow>\n  <Node id="a" label="Write" role="writer" device="${device}" model="${MODEL}" />\n</Flow>`);
+            await testStartup.loginAsUser('user');
+            expect((await get(`/arena/projects/${made.id}`)).status).toBe(404);
+            expect((await post(`/arena/projects/${made.id}/runs`, {})).status).toBe(404);
+            expect((await get('/arena/projects')).data.projects.some((one) => one.id === made.id)).toBe(false);
+            await testStartup.loginAsUser('admin');
         });
     });
 });
