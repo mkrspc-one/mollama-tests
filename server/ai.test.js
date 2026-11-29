@@ -7503,7 +7503,7 @@ describe('Chat endpoints', () => {
                 expect.objectContaining({ id: 'b', acts: 'reviewer', group: null, permissions: ['act'], after: ['a'] })
             ]);
             expect(links).toEqual([{ from: 'a', to: 'b', review: true, sendBack: 1, passes: 'full' }]);
-            expect(groups).toEqual([{ id: 'g', name: 'Writing' }]);
+            expect(groups).toEqual([{ id: 'g', name: 'Writing', most: null, computer: null, minutes: null }]);
         });
 
         test('a plan runs in connector order: the master reviews each result, work goes back at most as the connector says, notes reach later steps, then the master answers', async () => {
@@ -7537,7 +7537,7 @@ describe('Chat endpoints', () => {
             expect(run.notes.map((note) => note.text)).toContain('Say 30 days.');
             // The editor was handed the draft, marked as not fully accepted, with the run's notes.
             const editCall = state.chatCalls.find((request) => lastOf(request).includes('YOUR STEP: Edit'));
-            expect(lastOf(editCall)).toContain('[Draft, kept without being fully accepted]\nDraft two with 30 days.');
+            expect(lastOf(editCall)).toContain('[Draft: by qwen2.5-coder:7b, kept without being fully accepted]\nDraft two with 30 days.');
             expect(lastOf(editCall)).toContain('- Say 30 days.');
             // The chats the Arena answered in are never listed with the person's chats; the project shows it ran.
             const listed = (await get('/chats')).data.chats.map((chat) => chat.title);
@@ -7620,7 +7620,132 @@ describe('Chat endpoints', () => {
             expect(done.steps.map((step) => [step.id, step.state, step.result])).toEqual([['a', 'done', 'First result.'], ['b', 'done', 'Second result.']]);
             const work = state.chatCalls.filter((request) => lastOf(request).includes('YOUR STEP:'));
             expect(work).toHaveLength(1);
-            expect(lastOf(work[0])).toContain('[First]\nFirst result.');
+            expect(lastOf(work[0])).toContain('[First: by qwen2.5-coder:7b, accepted in review]\nFirst result.');
+        });
+
+
+        const flow = (body) => `<Flow>\n${body}\n</Flow>`;
+        const node = (id, role, text, extra = '') => `  <Node id="${id}" label="${text}" role="${role}" device="${device}" model="${MODEL}" ${extra}/>`;
+        const edge = (from, to) => `  <Edge source="${from}" target="${to}" />`;
+        const answering = (work) => (request) => {
+            const last = lastOf(request);
+            if (last.startsWith('REVIEW.')) return verdict(last.match(/STEP "([^"]+)"/)[1], 'accept', 'Good.');
+            if (last.startsWith('ALL STEPS ARE DONE')) return 'The final answer.';
+            return work(last);
+        };
+
+        test('a checkpoint waits for the person, holding no model, and hands on their answer; turning it down skips what follows', async () => {
+            await testStartup.loginAsUser('admin');
+            state.answerFor = answering((last) => (last.includes('YOUR STEP: Draft') ? 'The draft.' : 'The edit.'));
+            const plan = flow([node('draft', 'writer', 'Draft'), `  <Node id="ok" label="Approve the draft" role="checkpoint" timeout="30" />`, node('edit', 'editor', 'Edit'), edge('draft', 'ok'), edge('ok', 'edit')].join('\n'));
+            const made = await project(plan);
+            const started = (await post(`/arena/projects/${made.id}/runs`, {})).data.run;
+            let run = started;
+            for (let tries = 0; tries < 200 && run.steps.find((step) => step.id === 'ok').state !== 'asking'; tries += 1) {
+                await wait(25);
+                run = (await get(`/arena/runs/${started.id}`)).data.run;
+            }
+            expect(run.steps.find((step) => step.id === 'ok')).toMatchObject({ state: 'asking', acts: 'checkpoint', timeout: 30 });
+            expect((await post(`/arena/runs/${started.id}/steps/edit/answer`, { approve: true })).status).toBe(409);
+            expect((await post(`/arena/runs/${started.id}/steps/ok/answer`, { approve: true, text: 'Keep it under 200 words.' })).status).toBe(200);
+            run = await finished(started.id);
+            expect(run.status).toBe('done');
+            expect(lastOf(state.chatCalls.find((request) => lastOf(request).includes('YOUR STEP: Edit')))).toContain('[Approve the draft: from the person, answered by the person]\nKeep it under 200 words.');
+
+            const second = await project(plan);
+            const again = (await post(`/arena/projects/${second.id}/runs`, {})).data.run;
+            for (let tries = 0; tries < 200 && (await get(`/arena/runs/${again.id}`)).data.run.steps.find((step) => step.id === 'ok').state !== 'asking'; tries += 1) await wait(25);
+            await post(`/arena/runs/${again.id}/steps/ok/answer`, { approve: false, text: 'Not this.' });
+            const turned = await finished(again.id);
+            expect(turned.steps.map((step) => [step.id, step.state])).toEqual([['draft', 'done'], ['ok', 'failed'], ['edit', 'skipped']]);
+            expect(turned.status).toBe('partial');
+        });
+
+        test('a step set to run for each item does each line of what it was handed, then puts the results together', async () => {
+            await testStartup.loginAsUser('admin');
+            state.answerFor = answering((last) => {
+                if (last.includes('YOUR STEP: List')) return '- apples\n- pears';
+                const item = last.match(/THIS ITEM: (\w+)/)?.[1];
+                return `About ${item}.`;
+            });
+            const made = await project(flow([node('list', 'planner', 'List'), node('each', 'writer', 'Describe', 'each="lines" '), edge('list', 'each')].join('\n')));
+            const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+            expect(run.status).toBe('done');
+            expect(run.steps.find((step) => step.id === 'each')).toMatchObject({ each: 'lines', result: '### apples\n\nAbout apples.\n\n### pears\n\nAbout pears.' });
+            expect(state.chatCalls.filter((request) => lastOf(request).includes('THIS ITEM:'))).toHaveLength(2);
+        });
+
+        test('a group pins its steps to a computer, and a run whose minutes are up stops, keeping what was finished', async () => {
+            await testStartup.loginAsUser('admin');
+            const pinned = arenaPlan(`<Flow>\n  <Group id="g" label="Team" computer="${device}" most="1" minutes="5" />\n  <Node id="a" label="A" role="writer" model="m" group="g" />\n</Flow>`);
+            expect(pinned.groups).toEqual([{ id: 'g', name: 'Team', most: 1, computer: device, minutes: 5 }]);
+            expect(pinned.steps[0].device).toBe(device);
+
+            const owner = testStartup.admin.id;
+            const plan = flow([node('a', 'writer', 'First'), node('b', 'writer', 'Second'), edge('a', 'b')].join('\n'));
+            const made = await project(plan);
+            const { steps, links } = arenaPlan(plan);
+            const run = await ArenaRun.create({
+                owner, project: made.id, number: 1, plan, task: 'Two parts.', links, status: 'running', minutes: 1, startedAt: new Date(Date.now() - 2 * 60000), master: { model: MODEL, device, skills: [] },
+                steps: steps.map((step) => ({ ...step, state: step.id === 'a' ? 'done' : 'waiting', tries: step.id === 'a' ? 1 : 0, accepted: step.id === 'a' ? true : null, result: step.id === 'a' ? 'Part one.' : '', log: [], message: '' }))
+            });
+            await resumeArenaRuns();
+            const ended = await finished(String(run._id));
+            expect(ended).toMatchObject({ status: 'stopped', message: "The run's 1 minutes ran out, so it stopped; what was finished is kept." });
+            expect(ended.steps.map((step) => step.state)).toEqual(['done', 'stopped']);
+        });
+
+        test('a finished run holds its files, can be replayed on another model, and can run again from a step; the master may improve a step not started, and an estimate and templates are offered', async () => {
+            await testStartup.loginAsUser('admin');
+            let edits = 0;
+            state.answerFor = (request) => {
+                const last = lastOf(request);
+                if (last.startsWith('REVIEW.')) {
+                    const id = last.match(/STEP "([^"]+)"/)[1];
+                    const changes = last.includes('STEPS NOT STARTED YET') ? [{ step: 'edit', instructions: 'Edit it and add a title.' }] : [];
+                    return `ok \`\`\`json ${JSON.stringify({ reviews: [{ step: id, verdict: 'accept', reasons: 'Good.' }], notes: [], changes })} \`\`\``;
+                }
+                if (last.startsWith('ALL STEPS ARE DONE')) return 'Final words.';
+                if (last.includes('YOUR STEP: Draft')) return 'Draft words.';
+                edits += 1;
+                return last.includes('Edit it and add a title.') ? 'Edited with a title.' : 'Edited.';
+            };
+            const plan = flow([node('draft', 'writer', 'Draft'), node('edit', 'editor', 'Edit'), edge('draft', 'edit')].join('\n'));
+            const made = await project(plan);
+            const first = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+            expect(first.changes).toEqual([expect.objectContaining({ n: 1, step: 'edit', after: { instructions: 'Edit it and add a title.' }, who: 'the master', undone: false })]);
+            expect(first.steps.find((step) => step.id === 'edit').result).toBe('Edited with a title.');
+            expect(first.shelf.map((file) => file.name)).toEqual(['draft.md', 'edit.md', 'final-answer.md']);
+            expect((await get(`/arena/runs/${first.id}/files?name=final-answer.md`)).data.text).toBe('Final words.');
+            expect((await get(`/arena/runs/${first.id}/files?name=nope.md`)).status).toBe(404);
+            expect((await post(`/arena/runs/${first.id}/changes/1/undo`, {})).status).toBe(404);
+
+            // Replayed on another model, beside the result it had; the run itself is unchanged.
+            expect((await post(`/arena/runs/${first.id}/steps/draft/replay`, { model: 'custom-thing:latest', device })).status).toBe(202);
+            let replayed = null;
+            for (let tries = 0; tries < 200 && replayed?.state !== 'done'; tries += 1) {
+                await wait(25);
+                replayed = (await get(`/arena/runs/${first.id}`)).data.run.steps.find((step) => step.id === 'draft').replays[0];
+            }
+            expect(replayed).toMatchObject({ model: 'custom-thing:latest', state: 'done', result: 'Draft words.' });
+
+            // Again from the edit: the draft is kept, only the edit runs.
+            const drafts = state.chatCalls.filter((request) => lastOf(request).includes('YOUR STEP: Draft')).length;
+            const second = await finished((await post(`/arena/projects/${made.id}/runs`, { from: first.id, at: 'edit' })).data.run.id);
+            expect(second).toMatchObject({ number: 2, status: 'done', from: { run: first.id, number: 1, at: 'edit' } });
+            expect(state.chatCalls.filter((request) => lastOf(request).includes('YOUR STEP: Draft')).length).toBe(drafts);
+            expect(second.steps.find((step) => step.id === 'draft').log.at(-1).text).toBe('Kept from run 1.');
+
+            const estimate = (await get(`/arena/projects/${made.id}/estimate`)).data.estimate;
+            expect(estimate).toMatchObject({ minutes: expect.any(Number), fromEarlierRuns: true, computers: [expect.objectContaining({ device, loads: 1 })] });
+
+            const templates = (await get('/arena/templates')).data.templates;
+            expect(templates.map((one) => one.id)).toEqual(expect.arrayContaining(['builtin-writer', 'builtin-research', 'builtin-code', 'builtin-launch', 'builtin-numbers']));
+            const fromTemplate = (await post('/arena/projects', { from: 'builtin-launch' })).data.project;
+            expect(fromTemplate.name).toBe('Launch copy, with a group manager');
+            expect(arenaPlan(fromTemplate.plan).steps.map((step) => [step.id, step.acts, step.group])).toEqual([['post', 'worker', 'launch'], ['email', 'worker', 'launch'], ['lead', 'manager', 'launch']]);
+            const saved = (await post('/arena/projects', { name: 'Mine', plan, template: true })).data.project;
+            expect((await get('/arena/templates')).data.templates.some((one) => one.id === saved.id && !one.builtIn)).toBe(true);
         });
 
         test('another person can neither read nor start nor stop a project', async () => {
