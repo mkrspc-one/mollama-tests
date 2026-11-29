@@ -7480,7 +7480,7 @@ describe('Chat endpoints', () => {
         const MODEL = 'qwen2.5-coder:7b';
         const lastOf = (request) => String(request.messages.at(-1)?.content || '');
         const verdict = (id, value, reasons, notes = []) => `I read it. \`\`\`json ${JSON.stringify({ reviews: [{ step: id, verdict: value, reasons }], notes })} \`\`\``;
-        const project = async (plan, extra = {}) => (await post('/arena/projects', { name: 'Refund policy', plan, master: { model: MODEL, device, skills: '' }, messages: [{ from: 'person', text: 'Write a refund policy for a small shop.' }], ...extra })).data.project;
+        const project = async (plan, extra = {}) => (await post('/arena/projects', { name: 'Refund policy', plan, master: { model: MODEL, device, skills: '', guided: true }, messages: [{ from: 'person', text: 'Write a refund policy for a small shop.' }], ...extra })).data.project;
         const finished = async (runId) => {
             for (let tries = 0; tries < 400; tries += 1) {
                 const { data } = await get(`/arena/runs/${runId}`);
