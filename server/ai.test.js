@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -3010,6 +3010,10 @@ describe('Chat endpoints', () => {
             expect(callResidue('nope[ARGS]{"a": 1} done')).toEqual({ text: 'done', removed: true });
             const plain = 'A plain answer with {"name": "x"} in it.\n```json\n{"name": "f", "arguments": {}}\n```';
             expect(callResidue(plain)).toEqual({ text: plain, removed: false });
+            // phi4-mini names the input "properties"; llama3.2 writes a skill's name as a function, in JSON that does not parse.
+            expect(readTextCalls('[{"name": "calculator", "properties": {"expression": "1+1"}}]', tools).calls).toEqual([call('calculator', { expression: '1+1' })]);
+            expect(callResidue('[{"name": "fly_to_the_moon", "properties": {"speed": 3}}]')).toEqual({ text: '', removed: true });
+            expect(callResidue('{"name":"Copywriting","parameters":{"text":"Dear \\[Name],"}}')).toEqual({ text: '', removed: true });
 
             // A reply that was nothing but such text is asked once for the answer in words.
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
@@ -3052,6 +3056,51 @@ describe('Chat endpoints', () => {
             expect(again.events.at(-1).reply.content).toBe('A partial index is used only when the planner can prove the query implies its predicate.');
             state.toolPlan = [];
             state.chatReply = 'A short answer';
+        });
+
+        test('a person who asked for a diagram and got none is sent one, and the date tool counts days', async () => {
+            expect(DRAW_ASKED.test('Show me the steps of making a cup of tea as a diagram.')).toBe(true);
+            expect(DRAW_ASKED.test('Show the folder structure of a simple React app as a tree I can open and close.')).toBe(true);
+            expect(DRAW_ASKED.test('Why do trees lose their leaves?')).toBe(false);
+            expect(DRAW_ASKED.test('What can I draw conclusions from here?')).toBe(false);
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.chatCalls.length = 0;
+            state.replyPlan = ['Start -> boil -> pour -> serve', 'The steps:\n\n```component\n<Flow>\n<Node id="a" label="Boil" />\n<Node id="b" label="Pour" />\n<Edge source="a" target="b" label="then" />\n</Flow>\n```'];
+            const drawn = await send(chat.id, { content: 'Show me the steps of making tea as a diagram.' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringMatching(/^The user asked for a drawing, and your reply did not draw one/) });
+            expect(drawn.events.at(-1).reply.content).toContain('<Flow>');
+            // Only once, and never for a request that did not ask for a drawing.
+            state.chatCalls.length = 0;
+            state.replyPlan = ['Text art', 'Still text'];
+            const twice = await send(chat.id, { content: 'Draw me a diagram of a kettle.' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(twice.events.at(-1).reply.content).toBe('Still text');
+            state.chatCalls.length = 0;
+            state.replyPlan = ['They save water in winter.'];
+            await send(chat.id, { content: 'Why do trees lose their leaves?' });
+            expect(state.chatCalls).toHaveLength(1);
+            state.replyPlan = [];
+
+            const date = BUILTIN_TOOLS.find((tool) => tool.id === 'date_time');
+            const later = await date.run({ days: 100 });
+            expect(later).toMatch(/^Now: .+\. 100 days from today: .+\.$/);
+            expect(later).toContain(new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(Date.now() + 100 * 86400000)));
+            expect(await date.run({ days: -3 })).toMatch(/3 days ago: /);
+            expect(await date.run({})).not.toMatch(/days/);
+        });
+
+        test('a chat that plans with skills alone, as the Arena master does, is offered no tools and no web search', async () => {
+            const made = (await post('/chats', { model: 'qwen2.5-coder:7b', skillsOnly: true })).data.chat;
+            expect(made.skillsOnly).toBe(true);
+            state.toolsSeen = [];
+            await send(made.id, { content: 'plan a refund policy project' });
+            expect(state.toolsSeen[0].map((tool) => tool.function.name)).toEqual(['open_component', 'open_skill_file', 'open_skill', 'find_skill']);
+            // Turned off again, the chat has its usual tools.
+            await patch(`/chats/${made.id}`, { skillsOnly: false });
+            state.toolsSeen = [];
+            await send(made.id, { content: 'again' });
+            expect(state.toolsSeen[0].map((tool) => tool.function.name)).toEqual(expect.arrayContaining(['ask_user', 'calculator', 'save_note']));
         });
 
         test('not enough memory is said plainly', async () => {
