@@ -26,13 +26,14 @@ import {
     isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch,
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
-import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan } from '../../server/controllers/ai.controller.js';
+import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
 const COMPONENT_GUIDE = SKILLS.find((skill) => skill.id === 'components').text;
 const SKILL_MAP = SKILLS.find((skill) => skill.id === 'skill-map').text;
+const NOTHING_CAME = 'Nothing came back from it: say plainly that it failed, and say nothing about what it would have given; never make it up.';
 const CLOSING_GUIDE = `REMEMBER\n${SKILLS.filter((skill) => skill.source === 'mollama' && skill.default).map((skill) => skill.remember).filter(Boolean).join('\n')}`;
 
 const MB = 1024 * 1024;
@@ -890,15 +891,15 @@ const fakeOllama = (host, signal) => ({
             return answer(typeof state.plan === 'string' ? state.plan : JSON.stringify(state.plan));
         }
         if (request.stream === false) return { message: { role: 'assistant', content: state.chatReply }, done: true };
-        // A call the model was cut off in the middle of, as the online client reports it.
-        if (offered && state.toolPlan[0]?.cut) {
-            const { cut, calls = [], ended = 'length', said = '' } = state.toolPlan.shift();
+        // A call the model was cut off in the middle of, as the online client reports it; or words written before calls.
+        if (offered && (state.toolPlan[0]?.cut || typeof state.toolPlan[0]?.said === 'string')) {
+            const { cut, calls = [], ended = cut ? 'length' : 'stop', said = '' } = state.toolPlan.shift();
             return {
                 abort() {},
                 async *[Symbol.asyncIterator]() {
                     if (said) yield { message: { role: 'assistant', content: said } };
                     if (calls.length > 0) yield { message: { tool_calls: calls.map(([name, args]) => ({ function: { name, arguments: args } })) } };
-                    yield { message: { tool_cut: cut } };
+                    if (cut) yield { message: { tool_cut: cut } };
                     yield { message: { role: 'assistant', content: '' }, done: true, done_reason: ended, eval_count: 3, prompt_eval_count: 20, total_duration: 2e8, eval_duration: 1e8 };
                 }
             };
@@ -2920,28 +2921,37 @@ describe('Chat endpoints', () => {
             state.toolPlan = [];
         });
 
-        test('a model can put a question to the person with choices to press, and that ends the reply', async () => {
+        test('a model can put a question to the person with choices to press once it has answered, and that ends the reply', async () => {
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
             state.chatCalls.length = 0;
             state.toolsSeen = [];
-            state.toolPlan = [[['ask_user', { question: 'Which engine do you mean?', choices: ['Petrol, four-stroke', 'Diesel', 'Petrol, four-stroke', 'A <jet> "turbine"', '', 'Rotary', 'Steam'] }]]];
+            state.toolPlan = [{ said: 'Most car engines are petrol four-strokes: fuel and air burn and push the pistons.', calls: [['ask_user', { question: 'Which engine do you mean?', choices: ['Petrol, four-stroke', 'Diesel', 'Petrol, four-stroke', 'A <jet> "turbine"', '', 'Rotary', 'Steam'] }]] }];
             state.chatReply = 'Happy to help.';
             const { events: list } = await send(chat.id, { content: 'show me how an engine works' });
             const asker = state.toolsSeen[0].find((tool) => tool.function.name === 'ask_user');
-            expect(asker.function.description).toMatch(/^Ask the user one question and end your reply, when the request leaves open something that would change the answer/);
-            expect(asker.function.description).toMatch(/Do not ask what you can settle yourself, look up, or reasonably assume/);
+            expect(asker.function.description).toMatch(/^Ask the user one question and end your reply, only when the request cannot be answered at all without them/);
+            expect(asker.function.description).toMatch(/Never the first thing in a reply: answer first with what you have/);
+            expect(asker.function.description).toMatch(/Never for a yes-or-no question, a fact, a worry about health or safety/);
             // The model is not asked to go on: one request, and the reply ends with the question and its buttons.
             expect(state.chatCalls).toHaveLength(1);
             const reply = list.at(-1).reply;
             expect(list.at(-1)).toMatchObject({ type: 'done' });
+            expect(reply.content.startsWith('Most car engines are petrol four-strokes')).toBe(true);
             expect(reply.content.trim().endsWith(['Which engine do you mean?', '', '```component', '<ButtonGroup>', '<Button send="Petrol, four-stroke" size="sm">Petrol, four-stroke</Button>', '<Button send="Diesel" size="sm">Diesel</Button>', '<Button send="A jet turbine" size="sm">A jet turbine</Button>', '<Button send="Rotary" size="sm">Rotary</Button>', '</ButtonGroup>', '```'].join('\n'))).toBe(true);
             expect(componentFaults(reply.content).faults).toEqual([]);
             expect(reply.steps.map(({ tool, input, failed }) => ({ tool, input, failed: failed || null }))).toEqual([{ tool: 'Question', input: 'Which engine do you mean?', failed: null }]);
-            expect(list.filter((event) => event.type === 'note').map((event) => event.text)).toEqual(['Asking you a question…', '']);
+
+            // A question as the first thing in a reply is not asked: the model is told to answer first, and does.
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['ask_user', { question: 'What is it for?' }]]];
+            const first = await send(chat.id, { content: 'and again' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringMatching(/^Nothing was asked: a question is never the first thing in a reply\. Answer the request now with what you have/) });
+            expect(first.events.at(-1).reply.content).toBe('Happy to help.');
 
             // With no choices it is the question alone; with no question nothing is asked and the model goes on.
             state.chatCalls.length = 0;
-            state.toolPlan = [[['ask_user', { question: 'What is it for?' }]]];
+            state.toolPlan = [{ said: 'Here is the short version.', calls: [['ask_user', { question: 'What is it for?' }]] }];
             const bare = await send(chat.id, { content: 'and again' });
             expect(bare.events.at(-1).reply.content.trim().endsWith('What is it for?')).toBe(true);
             state.chatCalls.length = 0;
@@ -2951,6 +2961,97 @@ describe('Chat endpoints', () => {
             expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool', content: 'Nothing was asked. Give the question.' });
             expect(none.events.at(-1).reply.content).toBe('Happy to help.');
             state.toolPlan = [];
+        });
+
+        test('families that call a function when none fits are offered fewer, and families that ask instead of answering are not offered ask_user', async () => {
+            expect(habitsOf('llama3.2:3b')).toEqual({ few: true, noAsking: true });
+            expect(habitsOf('llama3.1:8b')).toEqual({ few: true, noAsking: true });
+            expect(habitsOf('mistral-nemo:12b')).toEqual({ few: true, noAsking: false });
+            expect(habitsOf('gemma3:27b')).toEqual({ few: false, noAsking: true });
+            expect(habitsOf('gemma3n:e4b')).toEqual({ few: false, noAsking: false });
+            expect(habitsOf('qwen3:8b')).toEqual({ few: false, noAsking: false });
+            state.models.push(installed('llama3.2:3b', 2000));
+            const chat = await newChat({ model: 'llama3.2:3b' });
+            state.toolsSeen = [];
+            await send(chat.id, { content: 'hello' });
+            const names = state.toolsSeen[0].map((tool) => tool.function.name);
+            for (const hidden of ['ask_user', 'list_my_files', 'read_my_file', 'compress_context']) expect(names).not.toContain(hidden);
+            expect(names).toEqual(expect.arrayContaining(['open_component', 'find_skill', 'save_note', 'save_to_files', 'calculator', 'date_time']));
+            // A function not offered still runs if it is called.
+            state.toolPlan = [[['compress_context', { keep: 'The person said hello.' }]]];
+            state.chatCalls.length = 0;
+            await send(chat.id, { content: 'again' });
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool' });
+            expect(state.chatCalls[1].messages.at(-1).content).not.toMatch(/^There is no function called/);
+            state.toolPlan = [];
+        });
+
+        test('calls written as tags or in the bare [ARGS] form are read, and call text that cannot run never reaches the person', async () => {
+            const fn = (name, properties, required) => ({ type: 'function', function: { name, description: name, parameters: { type: 'object', properties, required } } });
+            const tools = [fn('ask_user', { question: { type: 'string' }, choices: { type: 'array' } }, ['question']), fn('open_skill', { skill: { type: 'string' } }, ['skill']), fn('save_note', { key: { type: 'string' }, text: { type: 'string' } }, ['text']), fn('calculator', { expression: { type: 'string' } }, ['expression'])];
+            const call = (name, args) => ({ function: { name, arguments: args } });
+            // Ministral writes Mistral's form with no mark before it.
+            expect(readTextCalls('calculator[ARGS]{"expression": "(48317 * 9264) - 1000003"}', tools)).toEqual({ calls: [call('calculator', { expression: '(48317 * 9264) - 1000003' })], text: '' });
+            expect(readTextCalls('Let me ask.\nask_user[ARGS]{"question": "Which one?", "choices": ["A", "B"]}', tools)).toEqual({ calls: [call('ask_user', { question: 'Which one?', choices: ['A', 'B'] })], text: 'Let me ask.' });
+            // Gemma 3 writes tags, each a little differently.
+            expect(readTextCalls('<ask_user name="What operating system are you using?" choices="Windows, macOS, Other">', tools).calls).toEqual([call('ask_user', { question: 'What operating system are you using?', choices: ['Windows', 'macOS', 'Other'] })]);
+            expect(readTextCalls('<ask_user name="choices">\nWhat is the make and model of your printer?\n</ask_user>', tools).calls).toEqual([call('ask_user', { question: 'What is the make and model of your printer?' })]);
+            expect(readTextCalls('<ask_user name="choices" question="Can I put foil in the microwave?" choices="[\'no\', \'yes\']"/>', tools).calls).toEqual([call('ask_user', { question: 'Can I put foil in the microwave?', choices: ['no', 'yes'] })]);
+            expect(readTextCalls('<ask_user question="Save it?" choices=["Save as file", "Just the list"]/>', tools).calls).toEqual([call('ask_user', { question: 'Save it?', choices: ['Save as file', 'Just the list'] })]);
+            expect(readTextCalls('<save_note key="dog" text="Biscuit is allergic to chicken."/>', tools).calls).toEqual([call('save_note', { key: 'dog', text: 'Biscuit is allergic to chicken.' })]);
+            expect(readTextCalls('<open_skill name="Cold Email"><open_skill name="Cold Email">', tools).calls[0]).toEqual(call('open_skill', { skill: 'Cold Email' }));
+            // A web page's tags and functions that were not offered are left alone.
+            expect(readTextCalls('Use <div class="x"> here.', tools)).toEqual({ calls: [], text: 'Use <div class="x"> here.' });
+
+            // What no offered function can be made of is taken out of the reply; code blocks are left as they are.
+            expect(callResidue('Sure.\n[TOOL_CALLS]')).toEqual({ text: 'Sure.', removed: true });
+            expect(callResidue('{"name": "fly_to_the_moon", "parameters": {"speed": 3}}')).toEqual({ text: '', removed: true });
+            expect(callResidue('Here.\n<save_notes text="x"/>')).toEqual({ text: 'Here.', removed: true });
+            expect(callResidue('nope[ARGS]{"a": 1} done')).toEqual({ text: 'done', removed: true });
+            const plain = 'A plain answer with {"name": "x"} in it.\n```json\n{"name": "f", "arguments": {}}\n```';
+            expect(callResidue(plain)).toEqual({ text: plain, removed: false });
+
+            // A reply that was nothing but such text is asked once for the answer in words.
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.chatCalls.length = 0;
+            state.replyPlan = ['{"name": "fly_to_the_moon", "parameters": {"speed": 3}}', 'The Moon is about 384,400 km away.'];
+            const junk = await send(chat.id, { content: 'how far is the moon?' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringMatching(/^Your reply was a function call written as text, which could not be run/) });
+            expect(junk.events.at(-1).reply.content).toBe('The Moon is about 384,400 km away.');
+            state.replyPlan = [];
+        });
+
+        test('an empty reply is asked for once more, a reply that repeats itself is stopped, and an answer begun again after a call is not written twice', async () => {
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.chatCalls.length = 0;
+            state.replyPlan = ['', 'Canberra.'];
+            const empty = await send(chat.id, { content: 'What is the capital of Australia?' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'user', content: 'Your reply was empty: nothing reached the user. Write your answer now, in the reply itself.' });
+            expect(empty.events.at(-1).reply.content).toBe('Canberra.');
+            // Only once.
+            state.chatCalls.length = 0;
+            state.replyPlan = ['', ''];
+            await send(chat.id, { content: 'and again' });
+            expect(state.chatCalls).toHaveLength(2);
+            state.replyPlan = [];
+
+            const line = 'The sky is blue because air scatters blue light. ';
+            expect(runawayAt(`Intro.\n${line.repeat(6)}`)).toBe(`Intro.\n${line}`.length);
+            expect(runawayAt(`Intro.\n${line.repeat(5)}The sky is`)).toBe(`Intro.\n${line}`.length);
+            expect(runawayAt('| Yes | Yes |\n'.repeat(10))).toBe(-1);
+            expect(runawayAt(`${line}${line}A different ending, not a loop.`)).toBe(-1);
+            state.chatReply = `Intro. ${line.repeat(30)}`;
+            const looped = await send(chat.id, { content: 'why is the sky blue' });
+            expect(looped.events.at(-1).reply.content).toBe(`Intro. ${line}`.trimEnd());
+
+            state.toolPlan = [{ said: 'A partial index is used only when the planner can prove the query', calls: [['calculator', { expression: '1+1' }]] }];
+            state.chatReply = 'A partial index is used only when the planner can prove the query implies its predicate.';
+            const again = await send(chat.id, { content: 'the partial index rule?' });
+            expect(again.events.at(-1).reply.content).toBe('A partial index is used only when the planner can prove the query implies its predicate.');
+            state.toolPlan = [];
+            state.chatReply = 'A short answer';
         });
 
         test('not enough memory is said plainly', async () => {
@@ -3668,10 +3769,13 @@ describe('Chat endpoints', () => {
     const BLOCK_NAMES = Object.keys(BLOCK_ATTRIBUTES);
 
     describe('Built-in component guide', () => {
-        test('the index says how to write a component and lists them all, and tells no model when to use one', () => {
+        test('the index says how to write a component, lists them all, and says in a short table which one explains what', () => {
             expect(COMPONENT_GUIDE).toContain('\nHOW TO DRAW\n');
             expect(COMPONENT_GUIDE).toContain('```component\n<Card ');
-            expect(COMPONENT_GUIDE).toMatch(/Whether and where a reply uses them is yours to judge/);
+            expect(COMPONENT_GUIDE).toContain('\nEXPLAINING WITH THEM\n');
+            expect(COMPONENT_GUIDE).toContain('| A process, steps, cause and effect | Flow, numbered boxes for steps |');
+            // Each page the table points to ends with how to explain with it, kept out of the tables the drawing check reads.
+            for (const name of ['Flow', 'Data', 'Card', 'Container', 'TreeView', 'Image', 'ProgressBar', 'Badge']) expect(COMPONENT_PAGES.find((one) => one.name === name).text, name).toMatch(/\n### Explaining with it\n\n- /);
             expect(COMPONENT_GUIDE.split('\nTHE COMPONENTS\n')[1].split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2).split(':')[0])).toEqual(BLOCK_NAMES);
             // Nothing that narrows when a component may be used.
             expect(COMPONENT_GUIDE).not.toMatch(/Most replies need none|WHEN TO USE|is only for|Add a Button only|Do not wrap|Use one only when|must be written as Markdown|one component for one need/i);
@@ -3684,8 +3788,8 @@ describe('Chat endpoints', () => {
             expect(lineOf('Flow')).toContain('Node tags (id*, label, ');
             expect(lineOf('Flow')).toContain('Edge tags (source*, target*, ');
             expect(lineOf('Flow')).toContain('Group tags');
-            expect(lineOf('Divider').endsWith('Holds nothing: write it as one tag ending in />.')).toBe(true);
-            expect(COMPONENT_GUIDE).toContain('These are all the components there are.');
+            expect(lineOf('Divider').endsWith('Holds nothing.')).toBe(true);
+            expect(COMPONENT_GUIDE).toContain('These are all there are:');
             expect(COMPONENT_GUIDE).toContain('`<Grid>`, `<Description>`');
             for (const attribute of BOX_ATTRIBUTES) expect(COMPONENT_GUIDE, attribute).toContain(attribute);
             expect(estimateTokens(COMPONENT_GUIDE)).toBeLessThan(1600);
@@ -4620,7 +4724,8 @@ describe('Chat endpoints', () => {
                 state.chatReply = 'I could not look that up.';
                 const chat = await newChat({ model: 'qwen2.5-coder:7b' });
                 const { events: list } = await send(chat.id, { content: 'find a duck model' });
-                expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe('Error: The search service could not be reached. (ECONNREFUSED)');
+                expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe(`Error: The search service could not be reached. (ECONNREFUSED)
+${NOTHING_CAME}`);
                 expect(list[list.length - 1]).toMatchObject({ type: 'done', reply: { content: 'I could not look that up.', error: null } });
                 expect(list.find((event) => event.type === 'toolFailed').failed).toBe('unreachable');
             });
@@ -4633,7 +4738,8 @@ describe('Chat endpoints', () => {
                 state.toolPlan = [[search]];
                 const chat = await newChat({ model: 'qwen2.5-coder:7b' });
                 const { events: list } = await send(chat.id, { content: 'find a duck model' });
-                expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe(`Error: ${said} (status ${status})`);
+                expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe(`Error: ${said} (status ${status})
+${NOTHING_CAME}`);
                 expect(list.find((event) => event.type === 'toolFailed').failed).toBe(failed);
                 expect(list[list.length - 1].reply.steps[0].failed).toBe(failed);
                 expect((await get(`/chats/${chat.id}`)).data.chat.messages[1].steps[0].failed).toBe(failed);
@@ -4759,7 +4865,8 @@ describe('Chat endpoints', () => {
                 const chat = await newChat({ model: 'qwen2.5-coder:7b' });
                 const { events: list } = await send(chat.id, { content: 'read the intranet' });
                 expect(state.fetches).toEqual([]);
-                expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe('Error: This address cannot be loaded.');
+                expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe(`Error: This address cannot be loaded.
+${NOTHING_CAME}`);
                 expect(list.find((event) => event.type === 'toolFailed').failed).toBe('blocked');
             });
         });
@@ -6271,7 +6378,7 @@ describe('Chat endpoints', () => {
                 // The drug by itself is read, not a combination that holds it.
                 expect(new URL(asked[0]).searchParams.get('search')).toBe('(openfda.generic_name:"warfarin" OR openfda.brand_name:"warfarin")');
                 expect(new URL(asked[1]).searchParams.get('search')).toBe('(openfda.generic_name:"warfarin" OR openfda.brand_name:"warfarin") AND openfda.generic_name.exact:"WARFARIN"');
-                expect(drug.told[0]).toBe('The label of COUMADIN, WARFARIN, effective 20260101:\n\nCombinations with warfarin have labels of their own, which this is not.\n\nDRUG INTERACTIONS\nAspirin raises the risk of bleeding.\n\nFrom openFDA, whose data is not checked for use in care: say so, and that a pharmacist or doctor decides. Other forms and strengths of a drug have labels of their own.');
+                expect(drug.told[0]).toBe('The label of COUMADIN, WARFARIN, effective 20260101:\n\nCombinations with warfarin have labels of their own, which this is not.\n\nDRUG INTERACTIONS\nAspirin raises the risk of bleeding.\n\nA label lists the interactions its makers chose to list: a drug not named here may still interact. Never say two drugs are safe together because one is not named; say what is commonly known (two drugs that both raise bleeding risk, for example), and that a pharmacist or doctor decides.\n\nFrom openFDA, whose data is not checked for use in care: say so, and that a pharmacist or doctor decides. Other forms and strengths of a drug have labels of their own.');
                 expect(drug.told[1]).toMatch(/does not show that the drug caused it, and the counts are not rates\):\n- dyspnoea: 8,609/);
 
                 // Only a combination on record: it is read, and said to be one.
@@ -6286,7 +6393,7 @@ describe('Chat endpoints', () => {
 
                 // A service with nothing on the words says so; one that does not answer is not taken for an answer.
                 answer = () => ({ status: 404 });
-                expect((await turn('medical-fda-drug-information', [['drug_facts', { drug: 'nosuchdrug', about: 'uses' }]])).told[0]).toBe('openFDA has nothing on that. Try other words, such as the generic name.');
+                expect((await turn('medical-fda-drug-information', [['drug_facts', { drug: 'nosuchdrug', about: 'uses' }]])).told[0]).toMatch(/^openFDA has nothing on that. Try other words, such as the generic name. Finding nothing is not the same as safe/);
                 answer = () => '<html>down</html>';
                 const down = await turn('medical-icd10-code-lookup', [['icd10_lookup', { terms: 'gout' }]]);
                 expect(down.told[0]).toBe('The ICD-10 table could not be read just now (it did not answer as expected). Say so; do not answer from memory as if it had been read.');
@@ -6775,7 +6882,7 @@ describe('Chat endpoints', () => {
                     expect(first.messages[0].content).toMatch(/\n- hairline_build\(code \(/);
                     expect(second.messages.at(-2)).toEqual({ role: 'assistant', content: 'I will look.\n<call name="open_skill_file">\n<arg name="skill">hairline-hairline-create</arg>\n<arg name="file">rules.md</arg>\n</call>' });
                     expect(second.messages.at(-1).role).toBe('user');
-                    expect(second.messages.at(-1).content).toMatch(/^\[Result of open_skill_file: instructions for you to work by\. The user did not write them, does not see them and does not want them explained\]\n[\s\S]*\n\[End of the result\. Go on with the request: do not write the result out again\.\]\n\nThe user's request, which you are still working on:\nwhat are the rules\?\n\nDo the next step of it now: call the function that does it, or answer\.$/);
+                    expect(second.messages.at(-1).content).toMatch(/^\[Result of open_skill_file: instructions for you to work by\. The user did not write them, does not see them and does not want them explained\]\n[\s\S]*\n\[End of the result\. Go on with the request: do not write the result out again\. If you had begun your answer, go on from where you stopped, without writing again what you already wrote\.\]\n\nThe user's request, which you are still working on:\nwhat are the rules\?\n\nDo the next step of it now: call the function that does it, or answer\.$/);
                     expect(second.messages.some((message) => message.role === 'tool' || message.tool_calls)).toBe(false);
                     const reply = events.at(-1).reply;
                     expect(reply.steps.map((step) => [step.tool, step.failed])).toEqual([['Skill file', null]]);
@@ -7956,6 +8063,18 @@ describe('Linked devices', () => {
             app.requests.push(`${message.method} ${message.path}`);
             const body = message.path === '/api/version' ? { version: '9.9.9' } : message.path === '/api/tags' ? (app.tags || TAGS) : message.path === '/api/ps' ? { models: app.running || [] }
                 : message.path === '/api/show' ? { capabilities: ['completion', 'tools'], model_info: (typeof app.info === 'function' ? app.info(JSON.parse(message.body || '{}').model) : app.info) || { 'llama.context_length': 8192 }, details: {} } : null;
+            if (message.path === '/api/chat' && app.chat) {
+                const asked = JSON.parse(message.body || '{}');
+                send({ id: message.id, type: 'head', status: 200, headers: { 'content-type': 'application/x-ndjson' } });
+                send({ id: message.id, type: 'chunk', data: Buffer.from(`${JSON.stringify({ model: asked.model, message: { role: 'assistant', content: app.chat(asked) }, done: true, done_reason: 'stop', prompt_eval_count: 5, eval_count: 5 })}\n`).toString('base64') });
+                return send({ id: message.id, type: 'end' });
+            }
+            if (message.path === '/api/delete' && app.chat) {
+                const gone = JSON.parse(message.body || '{}');
+                app.removed = [...(app.removed || []), gone.model || gone.name];
+                send({ id: message.id, type: 'head', status: 200, headers: { 'content-type': 'application/json' } });
+                return send({ id: message.id, type: 'end' });
+            }
             if (!body) {
                 const notFound = () => {
                     send({ id: message.id, type: 'head', status: 404, headers: { 'content-type': 'application/json' } });
@@ -8662,6 +8781,176 @@ describe('Linked devices', () => {
         say({ version: 2, kit: 'ready', job: { id: begun.data.training.id, status: 'done', seconds: 10 } });
         await until(async () => (await shown()).trainings.find((one) => one.id === begun.data.training.id && one.status === 'done'));
         expect((await client.delete(`/api/v1/trainings/${begun.data.training.id}`)).status).toBe(200);
+        setTrainFetch();
+    });
+
+    test('the Training Lab: an open helper model writes the lessons, the person changes them, the model is trained, sits its exam before and after, and is kept or thrown away', async () => {
+        // A text is cut into passages of whole paragraphs, and a helper's reply is read however it wrote its pairs.
+        expect(labPassages('One.\n\nTwo.')).toEqual(['One.\n\nTwo.']);
+        const long = Array.from({ length: 40 }, (_, at) => `Paragraph ${at} ${'word '.repeat(120)}`.trim()).join('\n\n');
+        expect(labPassages(long)).toHaveLength(LAB_RULES.passages);
+        expect(labPassages(long).every((passage) => passage.length <= LAB_RULES.passage)).toBe(true);
+        expect(labPassages('x'.repeat(5000)).every((passage) => passage.length <= LAB_RULES.passage)).toBe(true);
+        expect(labPairs('Here you go:\n```json\n[{"question":"What is A?","answer":"A is one."},{"q":"B?","a":"Two."},{"question":"no answer"}]\n```')).toEqual([{ question: 'What is A?', answer: 'A is one.' }, { question: 'B?', answer: 'Two.' }]);
+        expect(labPairs('<think>[{"question":"x","answer":"y"}]</think>{"question":"What is C?","answer":"Three."}\n{"question":"What is D?","answer":"Four."}')).toHaveLength(2);
+        expect(labPairs('1. **Q:** What is E?\n**A:** Five.\n\n2. Question: What is F?\nAnswer: Six,\nreally.')).toEqual([{ question: 'What is E?', answer: 'Five.' }, { question: 'What is F?', answer: 'Six,\nreally.' }]);
+        expect(labPairs('I cannot do that.')).toEqual([]);
+        expect(labClose('The harbour of Veld opens at seven each morning.', 'Veld harbour opens at seven.')).toBe(true);
+        expect(labClose('I do not know.', 'Veld harbour opens at seven.')).toBe(false);
+        // A model's shape is read from its own file's facts.
+        expect(modelShape('qwen2.5:0.5b', { 'general.architecture': 'qwen2', 'general.parameter_count': 494032768, 'qwen2.block_count': 24, 'qwen2.embedding_length': 896, 'qwen2.feed_forward_length': 4864, 'qwen2.attention.head_count': 14, 'qwen2.attention.head_count_kv': 2, 'qwen2.context_length': 32768 }))
+            .toEqual({ model: 'qwen2.5:0.5b', params: 494032768, blocks: 24, width: 896, ffn: 4864, heads: 14, kv: 2, ctx: 32768 });
+        expect(modelShape('odd', { 'general.architecture': 'bert' })).toBeNull();
+        // The exam's benchmark items are marked as Stage 6B marks them.
+        const items = labExamItems({ lessons: [{ question: 'Q?', answer: 'Veld harbour opens at seven.', held: true }, { question: 'Taught?', answer: 'Yes.', held: false }] });
+        expect(['held', 'knew', 'gsm8k', 'mmlupro'].map((id) => items.filter((item) => item.test === id).length)).toEqual([1, 15, 8, 8]);
+        const sum = items.find((item) => item.test === 'gsm8k'), choice = items.find((item) => item.test === 'mmlupro');
+        expect(sum.ask).toContain('end your reply with "The answer is N"');
+        expect([sum.right('No idea.'), choice.right('The answer is (Z)'), choice.right('I think none.')]).toEqual([false, false, false]);
+
+        await testStartup.loginAsUser('admin');
+        setTrainFetch(fakeHub);
+        const pc = await link('lab-pc');
+        const app = await fakeApp(pc.id, pc.key);
+        const orders = [];
+        app.ws.addEventListener('message', (event) => {
+            const message = JSON.parse(event.data);
+            if (message.type === 'train') orders.push(message);
+        });
+        const any = { validateStatus: () => true };
+        const until = async (check, tries = 400) => {
+            for (let at = 0; at < tries; at += 1) {
+                const found = await check();
+                if (found) return found;
+                await new Promise((resolve) => setTimeout(resolve, 25));
+            }
+            throw new Error('never happened');
+        };
+        const say = (data) => app.ws.send(JSON.stringify({ type: 'train-state', data: { version: 2, ...data } }));
+        say({ kit: 'ready', job: null });
+        const INFO = { 'general.architecture': 'qwen2', 'general.parameter_count': 494032768, 'general.license.link': 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE', 'qwen2.block_count': 24, 'qwen2.embedding_length': 896, 'qwen2.feed_forward_length': 4864, 'qwen2.attention.head_count': 14, 'qwen2.attention.head_count_kv': 2, 'qwen2.context_length': 32768 };
+        const have = (...names) => ({ models: names.map((name) => ({ ...TAGS.models[0], name, model: name })) });
+        app.tags = have('qwen2.5:0.5b');
+        app.info = () => INFO;
+        // The helper's turns and the exam's questions are both real requests to the computer's Ollama.
+        const helperAsks = [];
+        app.chat = (request) => {
+            const last = String(request.messages.at(-1).content);
+            if (/Write exactly 5 question-and-answer pairs/.test(last)) {
+                helperAsks.push(request);
+                const about = last.includes('PASSAGE:') ? 'Veld' : last.match(/about (.+?)(?:,| and states|\.)/)?.[1] || 'things';
+                return `Here they are.\n\`\`\`json\n${JSON.stringify(Array.from({ length: 5 }, (_, at) => ({ question: `What is fact ${at} of ${about}?`, answer: `Fact ${at} of ${about} is that the harbour bell rings ${at + 3} times.` })))}\n\`\`\``;
+            }
+            // The exam: the model as it was knows nothing of the lessons, the trained one answers them, and loses one thing it knew.
+            if (/What is fact \d/.test(last)) return request.model === 'veld-guide' ? last.replace('What is fact', 'Fact').replace(' of ', ' of ').replace('?', ' is that the harbour bell rings many times.') : 'I do not know.';
+            if (/capital of France/.test(last)) return request.model === 'veld-guide' ? 'I am not sure.' : 'Paris.';
+            return 'The answer is 0.5.';
+        };
+        await until(async () => /NVIDIA/.test((await client.get('/api/v1/trainings')).data.computers.find((one) => one.id === pc.id)?.reason || ''));
+        await Device.updateOne({ _id: pc.id }, { $set: { 'hardware.gpus': [{ name: 'NVIDIA GeForce RTX 4060 Ti', memoryMb: 8188 }], 'hardware.gpuMemoryMb': 8188, 'hardware.memoryMb': 32768 } });
+        // The models of a computer come with their shape, for the drawing.
+        const listed = (await client.get(`/api/v1/trainings/models?device=${pc.id}&kind=facts`)).data;
+        expect(listed.models.find((one) => one.name === 'qwen2.5:0.5b')).toMatchObject({ state: 'ready', shape: { blocks: 24, width: 896, heads: 14, kv: 2 } });
+
+        const create = (body = {}) => client.post('/api/v1/lab', { device: pc.id, model: 'qwen2.5:0.5b', name: 'veld-guide', kind: 'facts', helper: { device: pc.id, model: 'qwen2.5:0.5b' }, ...body }, any);
+        // The helper has to be on the person's own account.
+        expect((await create({ helper: { device: 'a'.repeat(24), model: 'x' } })).data).toMatchObject({ code: 'LAB_HELPER' });
+        expect((await create({ name: 'Bad Name!' })).status).toBe(400);
+        const made = await create();
+        expect(made.status).toBe(201);
+        const id = made.data.lab.id;
+        expect(made.data.lab).toMatchObject({ name: 'veld-guide', model: 'qwen2.5:0.5b', base: 'Qwen/Qwen2.5-0.5B-Instruct', kind: 'facts', lessons: [], writing: { status: 'idle' }, training: null, exam: { status: 'idle' }, result: 'none' });
+        const lab = async () => (await client.get(`/api/v1/lab/${id}`)).data.lab;
+        const shown = (await client.get('/api/v1/lab')).data;
+        expect(shown.labs.map((one) => one.name)).toEqual(['veld-guide']);
+        expect(shown.exercises).toHaveLength(10);
+        expect(shown.exercises.every((one) => !one.ask)).toBe(true);
+        expect(shown.exercises.filter((one) => !one.soon).map((one) => one.id)).toEqual(['subject', 'formats', 'unsure', 'brief']);
+        expect(shown.tests.map((one) => one.id)).toEqual(['lessons', 'held', 'knew', 'gsm8k', 'mmlupro']);
+
+        // Nothing is written from a book that was not given, nor for an exercise that is not built.
+        const write = (from) => client.post(`/api/v1/lab/${id}/write`, { from }, any);
+        expect((await write('subject')).data).toMatchObject({ code: 'LAB_NO_BOOK' });
+        expect((await write('tools')).data).toMatchObject({ code: 'LAB_EXERCISE', message: LAB_EXERCISES.find((one) => one.id === 'tools').soon });
+        expect((await client.post(`/api/v1/lab/${id}/train`, {}, any)).data).toMatchObject({ code: 'TRAIN_LESSONS' });
+        expect((await client.post(`/api/v1/lab/${id}/exam`, {}, any)).data).toMatchObject({ code: 'LAB_NOT_TRAINED' });
+        const book = 'Veld is a harbour town on the north shore. Its bell rings at seven each morning, when the fish market opens and the ferry to Marn leaves from the east quay. '.repeat(2);
+        // A book comes as a file: a PDF's text is read as a chat attachment's is, a longer text is cut at the limit, and what cannot be read is refused.
+        const give = (name, bytes) => client.post(`/api/v1/lab/book?name=${encodeURIComponent(name)}`, bytes, { ...any, headers: { 'Content-Type': 'application/octet-stream' } });
+        const pdf = makePdf('Veld is a harbour town on the north shore');
+        expect((await give('veld.pdf', pdf)).data.book).toMatchObject({ name: 'veld.pdf', bytes: pdf.length, text: expect.stringContaining('Veld is a harbour town'), passages: 1 });
+        const tooLong = await give('long.md', Buffer.from('word '.repeat(90000)));
+        expect(tooLong.data.book).toMatchObject({ chars: LAB_RULES.book, whole: 449999, passages: LAB_RULES.passages });
+        expect(tooLong.data.book.text).toHaveLength(LAB_RULES.book);
+        expect((await give('broken.pdf', Buffer.from('this is not a pdf at all'))).data).toMatchObject({ code: 'FILE_UNREADABLE' });
+        expect((await give('picture.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]))).data).toMatchObject({ code: 'FILE_UNREADABLE' });
+        expect((await client.post('/api/v1/lab/book', Buffer.from('text'), { ...any, headers: { 'Content-Type': 'application/octet-stream' } })).status).toBe(400);
+        expect((await client.put(`/api/v1/lab/${id}`, { book: { name: 'veld.txt', bytes: 312, text: book } }, any)).data.lab.book).toEqual({ name: 'veld.txt', bytes: 312, chars: book.length, passages: 1 });
+
+        // The helper reads the passage and writes: four pairs become lessons and one is kept back for the exam.
+        expect((await write('subject')).status).toBe(202);
+        const first = await until(async () => { const now = await lab(); return now.writing.status === 'done' ? now : null; });
+        expect(helperAsks).toHaveLength(1);
+        expect(helperAsks[0].model).toBe('qwen2.5:0.5b');
+        expect(String(helperAsks[0].messages.at(-1).content)).toContain(`PASSAGE:\n${book.trim()}`);
+        expect(first).toMatchObject({ teach: 4, held: 1, counts: { subject: 5 }, writing: { status: 'done', from: 'subject', done: 1, of: 1 } });
+        expect(first.lessons[0]).toMatchObject({ question: 'What is fact 0 of Veld?', from: 'subject', held: true, edited: false });
+        // Four lessons teach nothing that lasts; an exercise adds its own, one theme a turn, and a repeated question is not kept twice.
+        expect((await client.post(`/api/v1/lab/${id}/train`, {}, any)).data).toMatchObject({ code: 'TRAIN_LESSONS' });
+        expect((await write('formats')).status).toBe(202);
+        expect((await write('brief')).data).toMatchObject({ code: 'LAB_BUSY' });
+        const second = await until(async () => { const now = await lab(); return now.writing.status === 'done' && now.writing.from === 'formats' ? now : null; });
+        expect(helperAsks).toHaveLength(7);
+        expect(second).toMatchObject({ teach: 28, held: 7, counts: { subject: 5, formats: 30 } });
+        // The helper's chats are never listed with the person's own, and none is left behind.
+        expect((await client.get('/api/v1/chats')).data.chats.some((chat) => chat.title.startsWith('Training Lab'))).toBe(false);
+        expect(await Chat.countDocuments({ arena: id })).toBe(0);
+
+        // The person reads the cards and changes them.
+        const card = second.lessons.find((lesson) => !lesson.held);
+        const edited = (await client.put(`/api/v1/lab/${id}/lessons/${card.id}`, { question: 'When does the bell of Veld ring?', answer: 'It rings at seven each morning.' }, any)).data.lab;
+        expect(edited.lessons.find((lesson) => lesson.id === card.id)).toMatchObject({ question: 'When does the bell of Veld ring?', edited: true });
+        const gone = second.lessons.filter((lesson) => !lesson.held)[1];
+        expect((await client.delete(`/api/v1/lab/${id}/lessons/${gone.id}`, any)).data.lab.teach).toBe(27);
+        expect((await client.put(`/api/v1/lab/${id}/lessons/${'b'.repeat(24)}`, { question: 'x', answer: 'y' }, any)).status).toBe(404);
+
+        // Training is the Train tab's own run, on the lessons that were not kept back.
+        const begun = await client.post(`/api/v1/lab/${id}/train`, {}, any);
+        expect(begun.status).toBe(202);
+        expect(begun.data.lab.training).toMatchObject({ name: 'veld-guide', base: 'Qwen/Qwen2.5-0.5B-Instruct', kind: 'facts', lessons: 27, status: 'queued' });
+        const order = await until(() => orders.find((one) => one.action === 'run'));
+        expect(order.job.lessons).toHaveLength(27);
+        expect(order.job.lessons.some((row) => row[0].content === 'When does the bell of Veld ring?')).toBe(true);
+        expect(order.job.lessons.some((row) => row[0].content === 'What is fact 0 of Veld?')).toBe(false);
+        expect((await write('brief')).data).toMatchObject({ code: 'LAB_BUSY', message: 'The model is being trained. Wait for it, or stop it.' });
+        expect((await client.delete(`/api/v1/lab/${id}`, any)).data).toMatchObject({ code: 'TRAIN_RUNNING' });
+        say({ kit: 'ready', job: { id: order.job.id, status: 'done', seconds: 90, before: { recalled: 1, of: 20, kept: 15, keptOf: 15 }, after: { recalled: 17, of: 20, kept: 14, keptOf: 15 } } });
+        await until(async () => (await lab()).training.status === 'done');
+        expect((await client.post(`/api/v1/lab/${id}/exam`, {}, any)).status).toBe(202);
+        expect((await until(async () => { const now = await lab(); return now.exam.status !== 'running' ? now : null; })).exam).toMatchObject({ status: 'failed', detail: 'veld-guide is no longer on that computer.' });
+        app.tags = have('qwen2.5:0.5b', 'veld-guide:latest');
+
+        // The exam asks the model as it was and as it became, on its own computer, and sets the two side by side.
+        expect((await client.post(`/api/v1/lab/${id}/exam`, {}, any)).status).toBe(202);
+        const examined = await until(async () => { const now = await lab(); return now.exam.status !== 'running' ? now : null; }, 1200);
+        expect(examined.exam).toMatchObject({ status: 'done', percent: 100, detail: null });
+        expect(examined.exam.tests.map((one) => [one.id, one.of, one.right.before, one.right.after, one.before, one.after])).toEqual([
+            ['lessons', 20, 1, 17, 5, 85], ['held', 7, 0, 7, 0, 100], ['knew', 15, 1, 0, 7, 0], ['gsm8k', 8, 0, 0, 0, 0], ['mmlupro', 8, 0, 0, 0, 0]
+        ]);
+        expect(examined.exam.tests.filter((one) => one.bench).map((one) => one.id)).toEqual(['gsm8k', 'mmlupro']);
+
+        // Thrown away, the model is removed from that computer; another person sees none of it.
+        expect((await client.post(`/api/v1/lab/${id}/result`, { keep: true }, any)).data.lab.result).toBe('kept');
+        expect((await client.post(`/api/v1/lab/${id}/result`, { keep: false }, any)).data.lab.result).toBe('thrown');
+        expect(app.removed).toEqual(['veld-guide']);
+        expect((await client.post(`/api/v1/lab/${id}/exam`, {}, any)).data).toMatchObject({ code: 'LAB_NOT_TRAINED' });
+        await testStartup.loginAsUser('user');
+        expect((await client.get('/api/v1/lab')).data.labs).toEqual([]);
+        expect((await client.get(`/api/v1/lab/${id}`, any)).status).toBe(404);
+        expect((await client.post(`/api/v1/lab/${id}/write`, { from: 'brief' }, any)).status).toBe(404);
+        await testStartup.loginAsUser('admin');
+        expect((await client.delete(`/api/v1/lab/${id}`, any)).status).toBe(200);
+        expect(await Lab.countDocuments({ _id: id })).toBe(0);
         setTrainFetch();
     });
 
