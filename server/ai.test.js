@@ -1738,6 +1738,13 @@ describe('Model endpoints', () => {
             expect(broken.data).toMatchObject({ level: 'error', title: 'Reply failed', chatId: chat.id, path: `/chat/${chat.id}` });
             expect(broken.data.message).toMatch(/^The reply in ".*" stopped\. \S/);
             expect(broken.data.code).toBeTruthy();
+
+            // An Arena master's finished reply opens its project on the Arena page.
+            const master = (await post('/chats', { model: 'qwen2.5-coder:7b', skillsOnly: true })).data.chat;
+            const plan = (await post('/arena/projects', { name: 'Shop', master: { chatId: master.id, model: 'qwen2.5-coder:7b' } })).data.project;
+            messages.length = 0;
+            await client.post(`/api/v1/chats/${master.id}/messages`, { content: 'plan a shop' });
+            expect((await seen('reply:finished')).data.path).toBe(`/arena?project=${plan.id}`);
             ws.close();
         });
 
@@ -3117,6 +3124,21 @@ describe('Chat endpoints', () => {
             state.toolsSeen = [];
             await send(made.id, { content: 'plan a refund policy project' });
             expect(state.toolsSeen[0].map((tool) => tool.function.name)).toEqual(['open_component', 'open_skill_file', 'open_skill', 'find_skill']);
+            // It is not in the chat list: it lives on the Arena page.
+            expect((await get('/chats')).data.chats.some((chat) => chat.id === made.id)).toBe(false);
+            // The page sent with every message is sent again only in its newest copy.
+            let sent = null;
+            state.answerFor = (request) => { sent = request.messages; return null; };
+            try {
+                await send(made.id, { content: '<arena>\nTHE PLAN NOW:\nold plan\n</arena>\n\nadd a review step' });
+                await send(made.id, { content: '<arena>\nTHE PLAN NOW:\nnew plan\n</arena>\n\nnow a checkpoint' });
+            } finally {
+                state.answerFor = null;
+            }
+            const asked = sent.filter((message) => message.role === 'user').map((message) => message.content);
+            expect(asked.at(-2)).toBe('(The page as it was then; the newest is in the last message.)\n\nadd a review step');
+            expect(asked.at(-1)).toContain('new plan');
+            expect(asked.join('\n')).not.toContain('old plan');
             // Turned off again, the chat has its usual tools.
             await patch(`/chats/${made.id}`, { skillsOnly: false });
             state.toolsSeen = [];
@@ -3332,6 +3354,23 @@ describe('Chat endpoints', () => {
             }
         });
 
+        test('an Arena master\'s reply in progress opens its project on the Arena page', async () => {
+            const chat = (await post('/chats', { model: 'qwen2.5-coder:7b', skillsOnly: true })).data.chat;
+            const project = (await post('/arena/projects', { name: 'Shop', master: { chatId: chat.id, model: 'qwen2.5-coder:7b' } })).data.project;
+            state.chatReply = 'One two three four';
+            state.chatHold = true;
+            try {
+                const stream = await openStream(chat.id, { content: 'plan a shop' });
+                await stream.until((event) => event.type === 'token');
+                expect((await get('/activity')).data.replies.find((reply) => reply.chatId === chat.id).path).toBe(`/arena?project=${project.id}`);
+                await post(`/chats/${chat.id}/stop`, {});
+                state.chatHold = false;
+                await stream.finished;
+            } finally {
+                state.chatHold = false;
+            }
+        });
+
         test('activity lists your own replies in progress and the downloads, and nobody else\'s replies', async () => {
             expect((await get('/activity')).data).toMatchObject({ replies: [], downloads: expect.any(Array) });
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
@@ -3342,7 +3381,7 @@ describe('Chat endpoints', () => {
             await post(`/chats/${chat.id}/messages`, { content: 'and then geese' });
 
             const mine = (await get('/activity')).data;
-            expect(mine.replies).toEqual([{ chatId: chat.id, title: 'a long request about ducks', model: 'qwen2.5-coder:7b', waiting: 1, phase: expect.stringMatching(/^(starting|waiting|thinking|searching|reading|writing)$/), words: expect.any(Number) }]);
+            expect(mine.replies).toEqual([{ chatId: chat.id, title: 'a long request about ducks', model: 'qwen2.5-coder:7b', path: `/chat/${chat.id}`, waiting: 1, phase: expect.stringMatching(/^(starting|waiting|thinking|searching|reading|writing)$/), words: expect.any(Number) }]);
 
             const owner = client.authenticatedAs;
             await testStartup.loginAsUser(owner === 'admin' ? 'user' : 'admin');
@@ -7754,6 +7793,9 @@ ${NOTHING_CAME}`);
             expect(refused.data).toMatchObject({ code: 'ARENA_PLAN', detail: 'Do it: Choose a model for this step.', problems: { a: ['Choose a model for this step.'] } });
             const circle = await project(`<Flow>\n  <Node id="a" label="One" device="${device}" model="${MODEL}" />\n  <Node id="b" label="Two" device="${device}" model="${MODEL}" />\n  <Edge source="a" target="b" />\n  <Edge source="b" target="a" />\n</Flow>`);
             expect((await post(`/arena/projects/${circle.id}/runs`, {})).data.problems.a).toContain('This step waits on itself through a circle of connectors.');
+            // A box a model marked as a group is not a group.
+            const boxed = await project(`<Flow>\n  <Node id="g" label="Build server" role="group" device="${device}" model="${MODEL}" />\n</Flow>`);
+            expect((await post(`/arena/projects/${boxed.id}/runs`, {})).data.problems.g[0]).toMatch(/^This box is marked as a group/);
 
             state.loadHold = true;
             const plan = `<Flow>\n  <Node id="a" label="Write" role="writer" device="${device}" model="${MODEL}" />\n</Flow>`;
