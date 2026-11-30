@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -2365,6 +2365,27 @@ describe('Generation queue', () => {
         expect(third.ahead()).toBe(2);
         first.open();
         await third.done;
+    });
+
+    test('a job marked beside starts next to what runs on its computer, unless a chat reply runs or waits there', async () => {
+        const line = new GenerationQueue();
+        const first = gate();
+        const ran = [];
+        line.add({ userId: 'a', priority: 'background', run: async () => { ran.push('step'); await first.waiting; } });
+        const plain = line.add({ userId: 'a', priority: 'background', run: async () => ran.push('plain') });
+        const beside = line.add({ userId: 'a', priority: 'background', beside: true, run: async () => ran.push('beside') });
+        await beside.done;
+        await settle();
+        expect(ran).toEqual(['step', 'beside']);
+        expect(plain.ahead()).toBe(1);
+        const reply = line.add({ userId: 'a', run: async () => ran.push('reply') });
+        const held = line.add({ userId: 'a', priority: 'background', beside: true, run: async () => ran.push('held') });
+        await settle();
+        expect(ran).toEqual(['step', 'beside']);
+        first.open();
+        await Promise.all([reply.done, held.done, plain.done]);
+        expect(ran.slice(2, 3)).toEqual(['reply']);
+        expect(ran).toHaveLength(5);
     });
 
     test('each computer has its own line, so one never waits for another', async () => {
@@ -7902,6 +7923,286 @@ ${NOTHING_CAME}`);
             expect(arenaPlan(fromTemplate.plan).steps.map((step) => [step.id, step.acts, step.group])).toEqual([['post', 'worker', 'launch'], ['email', 'worker', 'launch'], ['lead', 'manager', 'launch']]);
             const saved = (await post('/arena/projects', { name: 'Mine', plan, template: true })).data.project;
             expect((await get('/arena/templates')).data.templates.some((one) => one.id === saved.id && !one.builtIn)).toBe(true);
+        });
+
+        test('a connector set to pass a summary hands on the summary the step wrote, and the reviewer still reads the whole result', async () => {
+            await testStartup.loginAsUser('admin');
+            state.answerFor = answering((last) => (last.startsWith('A later step is handed a summary') ? 'Short: 30 days.' : last.includes('YOUR STEP: Draft') ? 'The long draft about 30 days.' : 'Edited.'));
+            const plan = flow([node('draft', 'writer', 'Draft'), node('edit', 'editor', 'Edit'), node('check', 'editor', 'Check'), '  <Edge source="draft" target="edit" passes="summary" />', edge('draft', 'check')].join('\n'));
+            const run = await finished((await post(`/arena/projects/${(await project(plan)).id}/runs`, {})).data.run.id);
+            expect(run.status).toBe('done');
+            expect(run.links[0]).toMatchObject({ from: 'draft', to: 'edit', passes: 'summary' });
+            expect(lastOf(state.chatCalls.find((request) => lastOf(request).includes('YOUR STEP: Edit')))).toContain('[Draft: by qwen2.5-coder:7b, accepted in review, as its own summary]\nShort: 30 days.');
+            expect(lastOf(state.chatCalls.find((request) => lastOf(request).includes('YOUR STEP: Check')))).toContain('[Draft: by qwen2.5-coder:7b, accepted in review]\nThe long draft about 30 days.');
+            expect(lastOf(state.chatCalls.find((request) => lastOf(request).startsWith('REVIEW.') && lastOf(request).includes('STEP "draft"')))).toContain('RESULT:\nThe long draft about 30 days.');
+            expect(run.steps.find((step) => step.id === 'draft').result).toBe('The long draft about 30 days.');
+        });
+
+        test('reads a program step and what a step does when its computer goes offline', () => {
+            const { steps } = arenaPlan('<Flow>\n  <Node id="run" label="Run the tests" role="program" language="node" code="console.log(1)&#10;console.log(2)" minutes="10" device="d1" model="m1" />\n  <Node id="plain" label="Run it" role="program" />\n  <Node id="a" label="Write" role="writer" device="d1" model="m1" offline="move" wait="30" />\n  <Node id="b" label="Edit" role="editor" device="d1" model="m1" offline="sleep" />\n</Flow>');
+            expect(steps[0]).toMatchObject({ acts: 'program', language: 'node', code: 'console.log(1)\nconsole.log(2)', minutes: 10, device: '', model: '' });
+            expect(steps[1]).toMatchObject({ acts: 'program', language: 'python', code: '', minutes: 5 });
+            expect(steps[2]).toMatchObject({ acts: 'worker', offline: 'move', wait: 30, code: null });
+            expect(steps[3]).toMatchObject({ offline: null, wait: null });
+            // With no program of its own, a program step runs the code it was handed: every block in the first runnable language.
+            expect(arenaHandedCode(['Here it is.\n```js\nconst a = 1;\n```\nand its tests\n```javascript\nconsole.log(a);\n```\n```python\nprint(1)\n```'])).toEqual({ language: 'node', code: 'const a = 1;\n\nconsole.log(a);' });
+            expect(arenaHandedCode(['No code here.', '```text\nnot code\n```'])).toBeNull();
+        });
+
+        test('a program step runs in a sandbox with what it was handed, its files go on the shelf and can be saved, and a program that fails fails the step', async () => {
+            await testStartup.loginAsUser('admin');
+            const plan = flow([node('code', 'coder', 'Write the code'), '  <Node id="run" label="Run it" role="program" />', node('sum', 'summariser', 'Summarise'), edge('code', 'run'), edge('run', 'sum')].join('\n'));
+            const made = await project(plan);
+            // Without sandboxes a plan with a program step is refused, with the step named.
+            const refused = await post(`/arena/projects/${made.id}/runs`, {});
+            expect(refused.data).toMatchObject({ code: 'ARENA_PLAN', detail: 'Run it: Programs cannot run here: sandboxes are not set up.' });
+            const alone = await project(flow('  <Node id="run" label="Run it" role="program" />'));
+
+            const uploads = [];
+            const ended = [];
+            let exit = 0;
+            process.env.SANDBOX_API_KEY = 'rnd_test';
+            process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
+            process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
+            setSandboxClient({
+                create: async () => ({ id: 'sbx-arena', status: 'running' }),
+                exec: async (id, line) => {
+                    let events = [{ type: 'exit', exit_code: 0 }];
+                    if (line.includes('timeout')) events = exit === 0 ? [{ type: 'output', stream: 'stdout', data: 'total 42\n' }, { type: 'exit', exit_code: 0 }] : [{ type: 'output', stream: 'stderr', data: 'AssertionError: 41 != 42\n' }, { type: 'exit', exit_code: 1 }];
+                    if (line.includes('find .')) events = [{ type: 'output', stream: 'stdout', data: exit === 0 ? 'out/report.csv\nout/chart.png\n' : '' }, { type: 'exit', exit_code: 0 }];
+                    return (async function* () { yield* events; })();
+                },
+                upload: async (id, where, data) => { uploads.push({ where, data: Buffer.from(data).toString() }); },
+                download: async (id, where) => ({ data: where.endsWith('.png') ? Buffer.from([137, 80, 78, 71, 0, 1, 2]) : Buffer.from('a,b\n1,2\n') }),
+                terminate: async (id) => { ended.push(id); }
+            });
+            const saves = [];
+            setFilesFetch(async (url, options) => {
+                saves.push({ url, form: options.body instanceof FormData, body: typeof options.body === 'string' ? JSON.parse(options.body) : null });
+                return new Response(JSON.stringify({ success: true, file: { filePath: typeof options.body === 'string' ? JSON.parse(options.body).filePath : '' } }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+            });
+            try {
+                // A program step with no program and nothing connected into it has nothing to run.
+                expect((await post(`/arena/projects/${alone.id}/runs`, {})).data.problems.run).toEqual(['Write its program, or connect a step that writes one into it.']);
+
+                state.answerFor = answering((last) => (last.includes('YOUR STEP: Write the code') ? 'The sum.\n```python\nprint("total", 42)\n```' : 'It printed 42.'));
+                const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+                expect(run.status).toBe('done');
+                expect(uploads.find((one) => one.where === '/root/job/main.py').data).toBe('print("total", 42)');
+                expect(uploads.find((one) => one.where === '/root/work/input/code.md').data).toContain('The sum.');
+                expect(ended).toEqual(['sbx-arena']);
+                const ran = run.steps.find((step) => step.id === 'run');
+                expect(ran).toMatchObject({ state: 'done', acts: 'program', accepted: null, result: "total 42\n\nFiles it made, kept on this run's shelf: out/report.csv, out/chart.png.", made: [{ name: 'out/report.csv', size: 8, kept: true }, { name: 'out/chart.png', size: 7, kept: true }] });
+                expect(ran.log.map((entry) => [entry.kind, entry.who])).toEqual([['draft', 'the program']]);
+                // What the program printed is handed on, marked as a program's, and the master is not asked to review it.
+                expect(lastOf(state.chatCalls.find((request) => lastOf(request).includes('YOUR STEP: Summarise')))).toContain('[Run it: printed by a program, not reviewed]\ntotal 42');
+                expect(state.chatCalls.some((request) => lastOf(request).startsWith('REVIEW.') && lastOf(request).includes('STEP "run"'))).toBe(false);
+                expect(run.shelf.filter((file) => file.kind === 'made')).toEqual([{ name: 'run/out/report.csv', from: 'Run it', kind: 'made', chars: 8, binary: false }, { name: 'run/out/chart.png', from: 'Run it', kind: 'made', chars: 7, binary: true }]);
+                expect((await get(`/arena/runs/${run.id}/files?name=${encodeURIComponent('run/out/report.csv')}`)).data.text).toBe('a,b\n1,2\n');
+                expect((await get(`/arena/runs/${run.id}/files?name=${encodeURIComponent('run/out/chart.png')}`)).data).toMatchObject({ binary: true, text: '' });
+                // Saving goes into the person's own Arena folder: text as text, anything else as the file it is.
+                const username = testStartup.admin.username;
+                const kept = await post(`/arena/runs/${run.id}/files/save`, { name: 'run/out/report.csv' });
+                expect(kept.status).toBe(201);
+                expect(saves.at(-1).body).toMatchObject({ filePath: `/${username}/Arena/Refund policy/report.csv`, content: 'a,b\n1,2\n', onConflict: 'rename' });
+                expect((await post(`/arena/runs/${run.id}/files/save`, { name: 'run/out/chart.png' })).data).toMatchObject({ path: `/${username}/Arena/Refund policy/chart.png` });
+                expect(saves.at(-1).form).toBe(true);
+                expect((await post(`/arena/runs/${run.id}/files/save`, { name: 'final-answer.md' })).status).toBe(201);
+                expect((await post(`/arena/runs/${run.id}/files/save`, { name: 'nope.md' })).status).toBe(404);
+                await testStartup.loginAsUser('user');
+                expect((await post(`/arena/runs/${run.id}/files/save`, { name: 'final-answer.md' })).status).toBe(404);
+                await testStartup.loginAsUser('admin');
+
+                // A program that ends with an error fails its step, and what waited on it is skipped.
+                exit = 1;
+                const failed = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+                expect(failed.steps.map((step) => [step.id, step.state])).toEqual([['code', 'done'], ['run', 'failed'], ['sum', 'skipped']]);
+                expect(failed.steps.find((step) => step.id === 'run')).toMatchObject({ message: 'The program ended with exit code 1.' });
+                expect(failed.steps.find((step) => step.id === 'run').log.at(-1).text).toContain('AssertionError: 41 != 42');
+                expect(failed.status).toBe('partial');
+            } finally {
+                setSandboxClient(null);
+                setFilesFetch(null);
+                delete process.env.SANDBOX_API_KEY;
+                delete process.env.SANDBOX_WORKSPACE_ID;
+                delete process.env.SANDBOX_SNAPSHOT;
+            }
+        });
+
+        test('a gentle run has one model at a time on a computer; a fast run starts a second beside it only when memory allows', async () => {
+            await testStartup.loginAsUser('admin');
+            state.answerFor = answering(() => 'Some work.');
+            const plan = flow([`  <Node id="a" label="One" role="writer" device="${device}" model="custom-thing:latest" />`, node('b', 'writer', 'Two')].join('\n'));
+            const statesAfter = async (body, until) => {
+                const made = await project(plan);
+                state.loadHold = true;
+                const started = (await post(`/arena/projects/${made.id}/runs`, body)).data.run;
+                let seen = [];
+                for (let tries = 0; tries < 40; tries += 1) {
+                    await wait(25);
+                    seen = (await get(`/arena/runs/${started.id}`)).data.run.steps.map((step) => step.state);
+                    if (until && seen.join() === until) break;
+                }
+                state.loadHold = false;
+                const run = await finished(started.id);
+                expect(run.status).toBe('done');
+                return { seen, run };
+            };
+            await withHardware({ memoryMb: 32768, gpuMemoryMb: 25600, gpuName: 'Large card' }, async () => {
+                const gentle = await statesAfter({});
+                expect(gentle.seen).toEqual(['working', 'waiting']);
+                expect(gentle.run.mode).toBe('gentle');
+                const fast = await statesAfter({ mode: 'fast' }, 'working,working');
+                expect(fast.seen).toEqual(['working', 'working']);
+                expect(fast.run.mode).toBe('fast');
+            });
+            // A card already full of another model has no room for a second one, so the fast run waits like a gentle one.
+            await withHardware({ memoryMb: 16384, gpuMemoryMb: 8192, gpuName: 'Small card' }, async () => {
+                state.running = [{ name: 'other:8b', size: 7 * 1024 * MB, size_vram: 7 * 1024 * MB }];
+                expect((await statesAfter({ mode: 'fast' })).seen).toEqual(['working', 'waiting']);
+            });
+            expect((await post(`/arena/projects/${(await project(plan)).id}/runs`, { mode: 'quick' })).status).toBe(400);
+        });
+
+        test('a failed step is tried once more by itself, on a fallback model when one fits; the failure stays in its history', async () => {
+            // The choice: never the same model on the same computer or one that does not fit; another family first, then the larger.
+            const step = { model: 'qwen3:8b', device: 'd1', tools: [], sizeMb: 5000 };
+            const one = (model, sizeMb, extra = {}) => ({ model, device: 'd1', sizeMb, inPlan: false, fits: true, ...extra });
+            expect(arenaFallbackChoice(step, [one('qwen3:8b', 5000), one('qwen3:14b', 9000), one('llama3.1:8b', 4900), one('gemma3:27b', 17000, { fits: false })])).toMatchObject({ model: 'llama3.1:8b' });
+            expect(arenaFallbackChoice(step, [one('qwen3:4b', 2500), one('qwen3:14b', 9000)])).toMatchObject({ model: 'qwen3:14b' });
+            expect(arenaFallbackChoice(step, [one('llama3.1:8b', 4900), one('granite3.3:8b', 4900, { inPlan: true })])).toMatchObject({ model: 'granite3.3:8b' });
+            expect(arenaFallbackChoice(step, [one('qwen3:8b', 5000, { device: 'd2' })])).toMatchObject({ device: 'd2' });
+            expect(arenaFallbackChoice(step, [one('qwen3:8b', 5000), one('gemma3:27b', 17000, { fits: false })])).toBeNull();
+
+            await testStartup.loginAsUser('admin');
+            let fails = 1;
+            const failing = answering((last) => {
+                if (last.includes('YOUR STEP: Draft') && fails > 0) {
+                    fails -= 1;
+                    throw new Error('the model runner stopped');
+                }
+                return 'The work.';
+            });
+            state.answerFor = failing;
+            const plan = flow([node('draft', 'writer', 'Draft'), node('edit', 'editor', 'Edit'), edge('draft', 'edit')].join('\n'));
+            const run = await finished((await post(`/arena/projects/${(await project(plan)).id}/runs`, {})).data.run.id);
+            expect(run.status).toBe('done');
+            const draft = run.steps.find((one) => one.id === 'draft');
+            // This computer also holds custom-thing, of another family: the retry runs on it.
+            expect(draft).toMatchObject({ state: 'done', model: 'custom-thing:latest', tries: 1, result: 'The work.', retried: { from: MODEL, to: 'custom-thing:latest' } });
+            expect(draft.log.map((entry) => entry.kind)).toEqual(['error', 'retry', 'draft', 'accept']);
+            expect(draft.log[0].text).toMatch(/^Failed: /);
+            expect(draft.log[1]).toMatchObject({ who: 'the run', text: `Retried on custom-thing:latest, the fallback for ${MODEL}.` });
+            expect(state.chatCalls.filter((request) => lastOf(request).includes('YOUR STEP: Draft')).map((request) => request.model)).toEqual([MODEL, 'custom-thing:latest']);
+
+            // It is tried once more only: failing again, the step fails, with both failures in its history, and with no
+            // other model on the computer the same one is asked again.
+            state.models = state.models.filter((model) => model.name === MODEL);
+            fails = 2;
+            state.chatCalls.length = 0;
+            const again = await finished((await post(`/arena/projects/${(await project(plan)).id}/runs`, {})).data.run.id);
+            const failed = again.steps.find((one) => one.id === 'draft');
+            expect(failed).toMatchObject({ state: 'failed', model: MODEL, retried: { from: MODEL, to: MODEL } });
+            expect(failed.log.map((entry) => entry.kind)).toEqual(['error', 'retry', 'error']);
+            expect(failed.log[1].text).toBe(`Retried on ${MODEL}.`);
+            expect(again.steps.find((one) => one.id === 'edit').state).toBe('skipped');
+            expect(state.chatCalls.filter((request) => lastOf(request).includes('YOUR STEP: Draft'))).toHaveLength(2);
+        });
+
+        test('a template is drawn so its look says how it runs: colours and shapes by kind, a dashed line into a reviewer, parallel steps one under the other', async () => {
+            await testStartup.loginAsUser('admin');
+            const research = (await post('/arena/projects', { from: 'builtin-research' })).data.project.plan;
+            expect(research).toContain('<Node id="facts" label="**Gather the facts**&#10;&#10;List what matters about each option for this task. Facts only, no recommendation yet." role="researcher" color="primary" x="0" y="0" />');
+            expect(research).toMatch(/<Node id="check"[^>]* role="fact-checker" color="secondary" x="680" y="0" \/>/);
+            expect(research).toContain('<Edge source="write" target="check" review="true" dashed="true" />');
+            expect(research).toContain('<Edge source="facts" target="write" />');
+            const launch = (await post('/arena/projects', { from: 'builtin-launch' })).data.project.plan;
+            const at = (id) => launch.match(new RegExp(`<Node id="${id}"[^>]* x="(-?\\d+)" y="(-?\\d+)"`)).slice(1).map(Number);
+            expect([at('post'), at('email'), at('lead')]).toEqual([[40, 70], [40, 290], [380, 180]]);
+            expect(launch).toMatch(/<Node id="lead"[^>]* color="tertiary"/);
+            expect(launch).toContain('<Group id="launch" label="Launch copy" color="tertiary" x="-40" y="-70" width="740" height="520" />');
+            expect((await post('/arena/projects', { from: 'builtin-numbers' })).data.project.plan).toMatch(/<Node id="numbers"[^>]* color="primary" shape="cylinder"/);
+        });
+
+        test('steps that use the same model on a computer run one after another, before the model is changed', async () => {
+            await testStartup.loginAsUser('admin');
+            state.answerFor = answering(() => 'Some work.');
+            const other = (id, text) => `  <Node id="${id}" label="${text}" role="writer" device="${device}" model="custom-thing:latest" />`;
+            const made = await project(flow([other('a', 'One'), node('b', 'writer', 'Two'), other('c', 'Three')].join('\n')));
+            const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+            expect(run.status).toBe('done');
+            expect(state.chatCalls.map((request) => lastOf(request).match(/YOUR STEP: (\w+)/)?.[1]).filter(Boolean)).toEqual(['One', 'Three', 'Two']);
+        });
+
+        test('a plan may only use the person\'s own computers, a group\'s limit on models at once holds in a fast run, and Stop waits for the reply in progress', async () => {
+            await testStartup.loginAsUser('admin');
+            const theirs = await Device.create({ name: 'Theirs', hostname: 'theirs', kind: 'companion', registeredBy: testStartup.user.id, keyHash: 'y' });
+            try {
+                const foreign = await project(`<Flow>\n  <Node id="a" label="Write" role="writer" device="${theirs.id}" model="${MODEL}" />\n</Flow>`);
+                expect((await post(`/arena/projects/${foreign.id}/runs`, {})).data.problems.a).toEqual(['Plans run on your own computers: choose one of them.']);
+            } finally {
+                await Device.deleteOne({ _id: theirs._id });
+            }
+
+            state.answerFor = answering(() => 'Some work.');
+            const grouped = await project(`<Flow>\n  <Group id="g" label="Team" most="1" />\n${node('a', 'writer', 'One', 'group="g" ')}\n${node('b', 'writer', 'Two', 'group="g" ')}\n</Flow>`);
+            state.loadHold = true;
+            const started = (await post(`/arena/projects/${grouped.id}/runs`, { mode: 'fast' })).data.run;
+            await wait(600);
+            const during = (await get(`/arena/runs/${started.id}`)).data.run;
+            // The same model on the same computer would run side by side in a fast run; the group allows one.
+            expect(during.steps.map((step) => step.state)).toEqual(['working', 'waiting']);
+            // Stop lets the reply in progress finish: the run is stopping until then, and the step keeps what it wrote.
+            expect((await post(`/arena/runs/${started.id}/stop`, {})).data.run.status).toBe('stopping');
+            await wait(100);
+            expect((await get(`/arena/runs/${started.id}`)).data.run.status).toBe('stopping');
+            state.loadHold = false;
+            const stopped = await finished(started.id);
+            expect(stopped.status).toBe('stopped');
+            expect(stopped.steps.map((step) => [step.state, step.result])).toEqual([['stopped', 'Some work.'], ['stopped', '']]);
+        });
+
+        test('a step whose computer is offline moves to another computer with the same model, or waits for the minutes it gives, as the step says', async () => {
+            await testStartup.loginAsUser('admin');
+            const owner = testStartup.admin.id;
+            const laptop = await Device.create({ name: 'Laptop', hostname: 'laptop', kind: 'companion', registeredBy: owner, keyHash: 'x' });
+            const before = setArenaRules({ minuteMs: 40, tickMs: 20 });
+            state.answerFor = answering(() => 'The work.');
+            const runWith = async (extra) => {
+                const plan = `<Flow>\n  <Node id="a" label="Write" role="writer" device="${laptop.id}" model="${MODEL}" ${extra}/>\n</Flow>`;
+                const made = await project(plan);
+                const { steps, links } = arenaPlan(plan);
+                const run = await ArenaRun.create({
+                    owner, project: made.id, number: 1, plan, task: 'Write it.', links, status: 'running', master: { model: MODEL, device, skills: [] },
+                    steps: steps.map((step) => ({ ...step, state: 'waiting', tries: 0, accepted: null, result: '', log: [], message: '' }))
+                });
+                await resumeArenaRuns();
+                return finished(String(run._id));
+            };
+            try {
+                // As before, with nothing said: the step fails plainly.
+                const plain = await runWith('');
+                expect(plain.steps[0]).toMatchObject({ state: 'failed', message: 'Laptop is offline.' });
+
+                // Move: this computer has the model, so the step runs here.
+                const moved = await runWith('offline="move" ');
+                expect(moved.status).toBe('done');
+                expect(moved.steps[0]).toMatchObject({ state: 'done', device, tries: 1, result: 'The work.' });
+                expect(moved.steps[0].log[0]).toMatchObject({ kind: 'note', who: 'the run', text: `Laptop went offline, so this step moved to ${(await Device.findById(device)).name}.` });
+
+                // Move with nowhere to go: no other computer holds the model.
+                state.models = state.models.filter((model) => model.name !== MODEL);
+                const nowhere = await runWith('offline="move" ');
+                expect(nowhere.steps[0]).toMatchObject({ state: 'failed', message: `Laptop is offline. No other computer of yours has ${MODEL} and room for it.` });
+
+                // Wait: held for its minutes, then it fails saying so.
+                const waited = await runWith('offline="wait" wait="2" ');
+                expect(waited.steps[0]).toMatchObject({ state: 'failed', message: 'Laptop stayed offline for 2 minutes.', held: null });
+                expect(waited.steps[0].log.map((entry) => entry.text)).toEqual(['Laptop went offline. This step waits up to 2 minutes for it to come back.', 'Laptop stayed offline for 2 minutes.']);
+            } finally {
+                setArenaRules(before);
+                await Device.deleteOne({ _id: laptop._id });
+            }
         });
 
         test('another person can neither read nor start nor stop a project', async () => {
