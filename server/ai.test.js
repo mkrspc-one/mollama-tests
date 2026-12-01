@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -7998,6 +7998,33 @@ ${NOTHING_CAME}`);
             expect(steps[1]).toMatchObject({ acts: 'program', language: 'python', code: '', minutes: 5 });
             expect(steps[2]).toMatchObject({ acts: 'worker', offline: 'move', wait: 30, code: null });
             expect(steps[3]).toMatchObject({ offline: null, wait: null });
+            expect(arenaPlan('<Flow>\n  <Node id="a" label="A" role="writer" offline="model" />\n  <Node id="b" label="B" role="writer" offline="cloud" wait="5" />\n</Flow>').steps.map((step) => [step.offline, step.wait])).toEqual([['model', null], ['cloud', 5]]);
+
+            // The Cloud model a step moves to: its own family, else the least costly; one that can use tools when it has tools.
+            const cloudModels = [{ name: 'zai-org/GLM-5.2', tools: true, costIn: 1, costOut: 2 }, { name: 'Qwen/Qwen3-32B', tools: true, costIn: 0.2, costOut: 0.6 }, { name: 'moonshotai/Kimi-K2.5', tools: false, costIn: 0.1, costOut: 0.5 }];
+            expect(arenaCloudChoice({ model: 'qwen3:8b', tools: [] }, cloudModels)).toMatchObject({ name: 'Qwen/Qwen3-32B' });
+            expect(arenaCloudChoice({ model: 'llama3.1:8b', tools: [] }, cloudModels)).toMatchObject({ name: 'moonshotai/Kimi-K2.5' });
+            expect(arenaCloudChoice({ model: 'llama3.1:8b', tools: ['notion'] }, cloudModels)).toMatchObject({ name: 'Qwen/Qwen3-32B' });
+            expect(arenaCloudChoice({ model: 'qwen3:8b', tools: [] }, [])).toBeNull();
+
+        });
+
+        test('a rented computer takes a moved or retried step only while it runs with more than ten minutes left', async () => {
+            const base = { user: testStartup.admin.id, price: 131, cost: 100, limit: 1000, minutes: 60, idleMinutes: 30, card: { flavor: 'n3-L40x1', gpu: 'L40' }, machine: { name: 'mollama-test-arena' } };
+            const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60000);
+            const [plenty, ending, closing] = await Promise.all([
+                Rental.create({ ...base, state: 'running', readyAt: minutesAgo(10) }),
+                Rental.create({ ...base, state: 'running', readyAt: minutesAgo(55) }),
+                Rental.create({ ...base, state: 'ending', readyAt: minutesAgo(10) })
+            ]);
+            try {
+                expect(await arenaRentalReady({ rental: null })).toBe(true);
+                expect(await arenaRentalReady({ rental: plenty._id })).toBe(true);
+                expect(await arenaRentalReady({ rental: ending._id })).toBe(false);
+                expect(await arenaRentalReady({ rental: closing._id })).toBe(false);
+            } finally {
+                await Rental.deleteMany({ _id: { $in: [plenty._id, ending._id, closing._id] } });
+            }
             // With no program of its own, a program step runs the code it was handed: every block in the first runnable language.
             expect(arenaHandedCode(['Here it is.\n```js\nconst a = 1;\n```\nand its tests\n```javascript\nconsole.log(a);\n```\n```python\nprint(1)\n```'])).toEqual({ language: 'node', code: 'const a = 1;\n\nconsole.log(a);' });
             expect(arenaHandedCode(['No code here.', '```text\nnot code\n```'])).toBeNull();
@@ -8248,6 +8275,16 @@ ${NOTHING_CAME}`);
                 state.models = state.models.filter((model) => model.name !== MODEL);
                 const nowhere = await runWith('offline="move" ');
                 expect(nowhere.steps[0]).toMatchObject({ state: 'failed', message: `Laptop is offline. No other computer of yours has ${MODEL} and room for it.` });
+
+                // Another of my models: with that model gone, the step moves to another model this computer holds.
+                // (The master's own model is gone too, so the run ends partial: only the step is checked here.)
+                const other = await runWith('offline="model" ');
+                expect(other.steps[0]).toMatchObject({ state: 'done', device, model: 'custom-thing:latest', result: 'The work.' });
+                expect(other.steps[0].log[0].text).toBe(`Laptop went offline, so this step moved to custom-thing:latest on ${(await Device.findById(device)).name}.`);
+
+                // Cloud, which is not on here: the step fails saying why.
+                const cloud = await runWith('offline="cloud" ');
+                expect(cloud.steps[0]).toMatchObject({ state: 'failed', message: 'Laptop is offline. Cloud is not on for you, or the credit left is too low.' });
 
                 // Wait: held for its minutes, then it fails saying so.
                 const waited = await runWith('offline="wait" wait="2" ');
