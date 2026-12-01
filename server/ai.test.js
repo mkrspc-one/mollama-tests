@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -3076,6 +3076,37 @@ describe('Chat endpoints', () => {
             state.replyPlan = [];
         });
 
+        test('next-step buttons tacked onto a short answer are taken off; a long answer and a question keep theirs', async () => {
+            const buttons = ['', '```component', '<ButtonGroup>', '  <Button send="Tell me more">Tell me more</Button>', '</ButtonGroup>', '```'].join('\n');
+            expect(dropShortOffers(`Canberra is the capital of Australia.${buttons}`)).toBe('Canberra is the capital of Australia.');
+            const long = `${'Word '.repeat(200)}end.${buttons}`;
+            expect(dropShortOffers(long)).toBe(long);
+            expect(dropShortOffers('No buttons here.')).toBe('No buttons here.');
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.replyPlan = [`Canberra.${buttons}`];
+            const sent = await send(chat.id, { content: 'What is the capital of Australia?' });
+            expect(sent.events.at(-1).reply.content).toBe('Canberra.');
+            state.replyPlan = [];
+        });
+
+        test('a hard sum answered from memory with a wrong figure is sent back once to the calculator; a right one, or a date, is not', async () => {
+            expect(sumIn('What is 48,317 × 9,264 minus 1,000,003? Give the exact number.')).toEqual({ expression: '48317 * 9264 - 1000003', value: 446608685 });
+            expect(sumIn('Today is 2026-12-01: plan my week')).toBeNull();
+            expect(sumIn('What is 2 + 2?')).toBeNull();
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.chatCalls.length = 0;
+            state.replyPlan = ['It is 446,600,000.', 'It is 446,608,685.'];
+            const wrong = await send(chat.id, { content: 'What is 48,317 × 9,264 minus 1,000,003? Give the exact number.' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^Check this arithmetic with the calculator function/);
+            expect(wrong.events.at(-1).reply.content).toBe('It is 446,608,685.');
+            state.chatCalls.length = 0;
+            state.replyPlan = ['It is 446,608,685.'];
+            await send(chat.id, { content: 'What is 48,317 × 9,264 minus 1,000,003, again?' });
+            expect(state.chatCalls).toHaveLength(1);
+            state.replyPlan = [];
+        });
+
         test('an empty reply is asked for once more, a reply that repeats itself is stopped, and an answer begun again after a call is not written twice', async () => {
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
             state.chatCalls.length = 0;
@@ -3084,11 +3115,15 @@ describe('Chat endpoints', () => {
             expect(state.chatCalls).toHaveLength(2);
             expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'user', content: 'Your reply was empty: nothing reached the user. Write your answer now, in the reply itself.' });
             expect(empty.events.at(-1).reply.content).toBe('Canberra.');
-            // Only once.
+            // Only once; a reply of nothing a person can read (Mistral Nemo's lone zero-width space) counts as empty, and one
+            // that stays empty is kept as a plain error rather than leaving no message at all.
             state.chatCalls.length = 0;
-            state.replyPlan = ['', ''];
-            await send(chat.id, { content: 'and again' });
+            state.replyPlan = ['​', ' '];
+            const nothing = await send(chat.id, { content: 'and again' });
             expect(state.chatCalls).toHaveLength(2);
+            expect(nothing.events.at(-1)).toMatchObject({ type: 'error', code: 'NOTHING_WRITTEN' });
+            const kept = (await get(`/chats/${chat.id}`)).data.chat.messages.at(-1);
+            expect(kept).toMatchObject({ role: 'assistant', content: '' });
             state.replyPlan = [];
 
             const line = 'The sky is blue because air scatters blue light. ';
@@ -5411,6 +5446,22 @@ ${NOTHING_CAME}`);
                 expect(system).toContain('Also turned on, but not needed for this request: Grilling.');
             });
 
+            test('a reply that never opened a skill the request fits very strongly is sent back once to open it', async () => {
+                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['marketing-cold-email', 'engineering-grilling'] });
+                state.chatCalls.length = 0;
+                state.replyPlan = ['Hi, I would like to tell you about our product.', 'Hi Sam, a short note about your analytics.'];
+                const sent = await send(chat.id, { content: 'Write a cold email to a CTO introducing our analytics product, as cold outreach to a prospect.' });
+                expect(state.chatCalls).toHaveLength(2);
+                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^The Cold Email skill is on and fits this request/);
+                expect(sent.events.at(-1).reply.content).toBe('Hi Sam, a short note about your analytics.');
+                // Small talk fits no skill, so nothing is sent back.
+                state.chatCalls.length = 0;
+                state.replyPlan = ['Hello!'];
+                await send(chat.id, { content: 'hi there' });
+                expect(state.chatCalls).toHaveLength(1);
+                state.replyPlan = [];
+            });
+
             test('a long chat\'s folded messages are searched: what bears on a request goes with the memory word for word, and find_earlier reads them', async () => {
                 const topics = ['weather', 'music', 'sport', 'travel', 'cooking'];
                 const earlier = Array.from({ length: 20 }, (_, n) => ({
@@ -7407,6 +7458,18 @@ ${NOTHING_CAME}`);
             expect(componentFaults(good).valuesOnly).toBe(false);
             state.replyPlan = [];
 
+            // A wrong value still there after the one correction is dropped, so the component draws with its default.
+            const twice = block('<Flow arrange="horizontal">\n<Node id="a" label="Intake" color="blue" />\n</Flow>');
+            state.chatCalls.length = 0;
+            state.replyPlan = [twice, twice];
+            const mended = await send(valued.id, { content: 'draw it again' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(mended.events.at(-1).reply.content).toBe(block('<Flow>\n<Node id="a" label="Intake" />\n</Flow>'));
+            expect(componentFaults(mended.events.at(-1).reply.content).faults).toEqual([]);
+            expect(mendValues(block('<Card borderColor="neutral" padding="md">\n<Typography color="gray">Hi</Typography>\n</Card>'))).toBe(block('<Card padding="md">\n<Typography>Hi</Typography>\n</Card>'));
+            expect(mendValues('Plain words with color="gray" stay as they are.')).toBe('Plain words with color="gray" stay as they are.');
+            state.replyPlan = [];
+
             // The rules themselves: what a page, a drawing or code holds is its own; inner tags must have what they need.
             expect(componentFaults(block('<Frame height="300px">\n<div><h1>Hi</h1></div>\n<script>const a = 1 < 2;</script>\n</Frame>')).faults).toEqual([]);
             expect(componentFaults(block('<Image alt="dot"><svg viewBox="0 0 1 1"><circle r="1" /></svg></Image>')).faults).toEqual([]);
@@ -8015,8 +8078,8 @@ ${NOTHING_CAME}`);
             expect(arenaCloudChoice({ model: 'qwen3:8b', tools: [] }, cloudModels)).toMatchObject({ name: 'Qwen/Qwen3-32B' });
             expect(arenaCloudChoice({ model: 'llama3.1:8b', tools: [] }, cloudModels)).toMatchObject({ name: 'moonshotai/Kimi-K2.5' });
             expect(arenaCloudChoice({ model: 'llama3.1:8b', tools: ['notion'] }, cloudModels)).toMatchObject({ name: 'Qwen/Qwen3-32B' });
-            expect(arenaCloudChoice({ model: 'qwen3:8b', tools: [] }, [])).toBeNull();
-
+            expect(arenaCloudChoice({ model: 'qwen3:8b', tools: [] }, [])).toBeNull();
+
         });
 
         test('a rented computer takes a moved or retried step only while it runs with more than ten minutes left', async () => {
