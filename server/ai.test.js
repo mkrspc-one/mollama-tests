@@ -3042,6 +3042,18 @@ describe('Chat endpoints', () => {
             expect(readTextCalls('[{"name": "calculator", "properties": {"expression": "1+1"}}]', tools).calls).toEqual([call('calculator', { expression: '1+1' })]);
             expect(callResidue('[{"name": "fly_to_the_moon", "properties": {"speed": 3}}]')).toEqual({ text: '', removed: true });
             expect(callResidue('{"name":"Copywriting","parameters":{"text":"Dear \\[Name],"}}')).toEqual({ text: '', removed: true });
+            // From round 2 with the default skills on: a skill's name with spaces before the answer, a bare name alone on
+            // its line, phi4-mini's "type" form, and the stray marks left beside them.
+            expect(callResidue('{"name":"Rich Markdown First","parameters":{"skill":"skills writing", "part":"1"}};\n\nThe sky is blue because of scattering.')).toEqual({ text: 'The sky is blue because of scattering.', removed: true });
+            expect(callResidue('{"name": "improve"}')).toEqual({ text: '', removed: true });
+            expect(callResidue('[{"type":"ask_user","question":"Have you restarted the printer?"},{"choices":["Yes","No"]}]}')).toEqual({ text: '', removed: true });
+            expect(callResidue('}; {"name":"save_note","parameters":{"key":"COLD","text":"Dear \\[CTO Name],"}}')).toEqual({ text: '', removed: true });
+            // JSON that only looks like these stays: a "type" that is no function of Mollama's, a name inside a sentence.
+            const kept = '{"type": "line_chart", "points": 3}\nCall it {"name": "Rex"} for now.';
+            expect(callResidue(kept)).toEqual({ text: kept, removed: false });
+            // A skill's name written as a function at the end opens that skill; phi4-mini's form is read as the call it is.
+            expect(readTextCalls('Let me check.\n{"name": "Rich Markdown First", "parameters": {"part": "1"}}', tools).calls).toEqual([call('open_skill', { skill: 'Rich Markdown First' })]);
+            expect(readTextCalls('[{"type": "ask_user", "question": "Which printer?", "choices": ["HP", "Canon"]}]', tools).calls).toEqual([call('ask_user', { question: 'Which printer?', choices: ['HP', 'Canon'] })]);
 
             // A reply that was nothing but such text is asked once for the answer in words.
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
