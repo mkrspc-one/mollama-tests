@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -682,6 +682,10 @@ const fakeChat = (request) => {
         },
         async *[Symbol.asyncIterator]() {
             if (request.think) yield { message: { role: 'assistant', content: '', thinking: 'Let me consider this.' } };
+            while (state.holdBeforeWords) {
+                await pause(10);
+                check();
+            }
             // A test may make replies break off partway with what Ollama said, one after another; an empty entry is a reply that does not break.
             const broken = state.streamErrors?.length > 0 ? state.streamErrors.shift() : null;
             for (let index = 0; index < words.length; index++) {
@@ -701,7 +705,7 @@ const fakeChat = (request) => {
                 // A test may say how replies end, one after another: "length" is a model that ran out of room.
                 ...(state.endings?.length > 0 ? { done_reason: state.endings.shift() } : {}),
                 eval_count: words.length,
-                prompt_eval_count: 20,
+                prompt_eval_count: state.promptCount || 20,
                 total_duration: 2e9,
                 eval_duration: 1e9
             };
@@ -850,7 +854,7 @@ const fakeOllama = (host, signal) => ({
         }
         if (state.chatError) throw Object.assign(new Error(state.chatError), { error: state.chatError });
         if (state.say.length > 0 && request.stream !== false) {
-            const { text, ended = 'stop' } = state.say.shift();
+            const { text, ended = 'stop', tokens = 3 } = state.say.shift();
             return {
                 abort() { state.saidStopped += 1; },
                 async *[Symbol.asyncIterator]() {
@@ -858,7 +862,7 @@ const fakeOllama = (host, signal) => ({
                         state.saidPieces += 1;
                         yield { message: { role: 'assistant', content: piece } };
                     }
-                    yield { message: { role: 'assistant', content: '' }, done: true, done_reason: ended, eval_count: 3, prompt_eval_count: 20, total_duration: 2e8, eval_duration: 1e8 };
+                    yield { message: { role: 'assistant', content: '' }, done: true, done_reason: ended, eval_count: tokens, prompt_eval_count: 20, total_duration: 2e8, eval_duration: 1e8 };
                 }
             };
         }
@@ -2547,7 +2551,8 @@ describe('Chat validation', () => {
     test('generation options stay inside their ranges', () => {
         ok(chatSchemas.create, { options: { temperature: 0, num_ctx: 512 } });
         ok(chatSchemas.create, { options: { temperature: 2, num_ctx: 262144, top_p: 1, top_k: 500, repeat_penalty: 5, num_predict: -1 } });
-        for (const options of [{ temperature: 2.1 }, { temperature: -1 }, { num_ctx: 511 }, { num_ctx: 262145 }, { top_p: 1.1 }, { top_k: 501 }, { num_predict: 100001 }, { made_up: 1 }]) {
+        ok(chatSchemas.create, { options: { min_p: 0.05, think: false } });
+        for (const options of [{ temperature: 2.1 }, { temperature: -1 }, { num_ctx: 511 }, { num_ctx: 262145 }, { top_p: 1.1 }, { top_k: 501 }, { num_predict: 100001 }, { min_p: 1.5 }, { think: 'no' }, { made_up: 1 }]) {
             bad(chatSchemas.create, { options });
         }
     });
@@ -2636,6 +2641,7 @@ describe('Chat endpoints', () => {
         '/docs/photo.png': { type: 'binary', bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 13, 0, 1, 2, 3]) }
     };
     const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const madeDirs = new Set();
     const fakeFilesystemOne = async (url, options) => {
         const cookie = options.headers.Cookie || '';
         filesCalls.push({ url, method: options.method || 'GET', cookie, csrf: options.headers['X-CSRF-Token'], body: options.body });
@@ -2650,14 +2656,22 @@ describe('Chat endpoints', () => {
             const folder = address.searchParams.get('filePath');
             if ([...address.searchParams.keys()].join() !== 'filePath') return json(400, { success: false, message: 'Validation error' });
             if (folder === '/private') return json(404, { success: false, message: 'Directory not found or access denied' });
+            if (folder.includes('/fresh') && !madeDirs.has(folder)) return json(404, { success: false, message: 'Directory not found or access denied' });
             return json(200, { success: true, contents: [
                 { fileName: 'brief.md', filePath: '/docs/brief.md', type: 'text', size: 42 },
                 { fileName: 'docs', filePath: '/docs', type: 'directory', size: 0 }
             ] });
         }
+        if ((options.method || 'GET') === 'POST' && address.pathname.endsWith('/directory')) {
+            const { dirPath } = JSON.parse(options.body);
+            if (madeDirs.has(dirPath) || !dirPath.includes('/fresh')) return json(409, { success: false });
+            madeDirs.add(dirPath);
+            return json(201, { success: true });
+        }
         if ((options.method || 'GET') === 'POST') {
             const body = JSON.parse(options.body);
             if (body.filePath.startsWith('/locked')) return json(403, { success: false });
+            if (body.filePath.includes('/fresh') && !madeDirs.has(body.filePath.slice(0, body.filePath.lastIndexOf('/')))) return json(403, { success: false });
             return json(201, { success: true, file: { id: 'f1', filePath: body.filePath, type: 'text' } });
         }
         const [, encoded, part] = address.pathname.match(/\/api\/v1\/files\/([^/]+)\/(content|download)$/) || [];
@@ -2764,7 +2778,7 @@ describe('Chat endpoints', () => {
         test('streams the reply, saves both messages and titles the chat', async () => {
             const chat = await newChat();
             state.chatReply = 'Hello there friend';
-            const { response, events: list } = await send(chat.id, { content: 'Explain what you can help me with in three sentences.' });
+            const { response, events: list } = await send(chat.id, { content: 'Explain what you can help me with, briefly.' });
 
             expect(response.status).toBe(200);
             expect(response.headers['content-type']).toMatch(/ndjson/);
@@ -2777,7 +2791,7 @@ describe('Chat endpoints', () => {
             expect(done.context).toMatchObject({ capacityTokens: 32768, warn: false });
 
             const saved = (await get(`/chats/${chat.id}`)).data.chat;
-            expect(saved.title).toBe('Explain what you can help me with in three sentences.');
+            expect(saved.title).toBe('Explain what you can help me with, briefly.');
             expect(saved.messages.map((message) => message.role)).toEqual(['user', 'assistant']);
             expect(saved.model).toBe('qwen2.5-coder:7b');
         });
@@ -2810,6 +2824,27 @@ describe('Chat endpoints', () => {
             const done = list[list.length - 1];
             expect(done.reply.thinking).toBe('Let me consider this.');
             expect(done.reply.content).not.toContain('consider');
+
+            // Stopped while it was still thinking: the reply is kept with its thinking, marked stopped, not dropped.
+            const halted = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.holdBeforeWords = true;
+            try {
+                const stream = await openStream(halted.id, { content: 'think very hard' });
+                await stream.until((event) => event.type === 'thinking');
+                await post(`/chats/${halted.id}/stop`, {});
+                await stream.finished;
+            } finally {
+                state.holdBeforeWords = false;
+            }
+            const kept = (await Chat.findById(halted.id)).messages.at(-1);
+            expect(kept).toMatchObject({ role: 'assistant', content: '', thinking: 'Let me consider this.', stopped: true });
+            // The person can turn thinking off for a chat: it goes as the model's own setting, never among the sampling options.
+            const quick = await newChat({ model: 'qwen2.5-coder:7b', options: { think: false, min_p: 0.05 } });
+            state.chatCalls.length = 0;
+            await send(quick.id, { content: 'quick one' });
+            expect(state.chatCalls[0].think).toBe(false);
+            expect(state.chatCalls[0].options).toMatchObject({ min_p: 0.05 });
+            expect(state.chatCalls[0].options.think).toBeUndefined();
         });
 
         test('a later message carries the earlier conversation', async () => {
@@ -2986,6 +3021,12 @@ describe('Chat endpoints', () => {
             expect(state.chatCalls).toHaveLength(2);
             expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringMatching(/^Nothing was asked: a question is never the first thing in a reply\. Answer the request now with what you have/) });
             expect(first.events.at(-1).reply.content).toBe('Happy to help.');
+            // A person who asks to be asked is asked, even with nothing written first.
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['ask_user', { question: 'Which cuisine tonight?', choices: ['Italian', 'Thai'] }]]];
+            const asked = await send(chat.id, { content: 'Ask me which cuisine I want tonight: Italian or Thai.' });
+            expect(state.chatCalls).toHaveLength(1);
+            expect(asked.events.at(-1).reply.content).toContain('<Button send="Thai" size="sm">Thai</Button>');
 
             // With no choices it is the question alone; with no question nothing is asked and the model goes on.
             state.chatCalls.length = 0;
@@ -3002,10 +3043,10 @@ describe('Chat endpoints', () => {
         });
 
         test('families that call a function when none fits are offered fewer, and families that ask instead of answering are not offered ask_user', async () => {
-            expect(habitsOf('llama3.2:3b')).toEqual({ few: true, noAsking: true });
-            expect(habitsOf('llama3.1:8b')).toEqual({ few: true, noAsking: true });
+            expect(habitsOf('llama3.2:3b')).toEqual({ few: true, noAsking: true, plainFirst: true });
+            expect(habitsOf('llama3.1:8b')).toEqual({ few: true, noAsking: true, plainFirst: true });
             expect(habitsOf('mistral-nemo:12b')).toEqual({ few: true, noAsking: false });
-            expect(habitsOf('gemma3:27b')).toEqual({ few: false, noAsking: true });
+            expect(habitsOf('gemma3:27b')).toEqual({ few: false, noAsking: true, plainFirst: true });
             expect(habitsOf('gemma3n:e4b')).toEqual({ few: false, noAsking: false });
             expect(habitsOf('qwen3:8b')).toEqual({ few: false, noAsking: false });
             state.models.push(installed('llama3.2:3b', 2000));
@@ -3046,6 +3087,10 @@ describe('Chat endpoints', () => {
             expect(callResidue('{"name": "fly_to_the_moon", "parameters": {"speed": 3}}')).toEqual({ text: '', removed: true });
             expect(callResidue('Here.\n<save_notes text="x"/>')).toEqual({ text: 'Here.', removed: true });
             expect(callResidue('nope[ARGS]{"a": 1} done')).toEqual({ text: 'done', removed: true });
+            // A call written as labelled lines (llama3.2:3b, asked for a story, 2026-12-05) goes, with the bare name after it.
+            expect(callResidue('SKILL: run_program\n\nPARAMETERS:\nprogram: write_long_story\ninput: lighthouse keeper\n\nrun_program')).toEqual({ text: '', removed: true });
+            expect(callResidue('Story first.\n\nTOOL: open_skill\nARGUMENTS:\nskill: Visual Explainer\n\nThe end.')).toEqual({ text: 'Story first.\n\nThe end.', removed: true });
+            expect(callResidue('Tool: a hammer\nInput: nails\nThat is how.')).toEqual({ text: 'Tool: a hammer\nInput: nails\nThat is how.', removed: false });
             const plain = 'A plain answer with {"name": "x"} in it.\n```json\n{"name": "f", "arguments": {}}\n```';
             expect(callResidue(plain)).toEqual({ text: plain, removed: false });
             // phi4-mini names the input "properties"; llama3.2 writes a skill's name as a function, in JSON that does not parse.
@@ -3089,6 +3134,39 @@ describe('Chat endpoints', () => {
             state.replyPlan = [];
         });
 
+        test('a short answer loses a closing offer and its headings; a long one, a lone paragraph and code keep theirs', () => {
+            expect(tidyShort('Canberra is the capital.\n\nWould you like to know more about Australia?')).toBe('Canberra is the capital.');
+            expect(tidyShort('Only one paragraph, would you like more?')).toBe('Only one paragraph, would you like more?');
+            expect(tidyShort('## Answer\nIt is Canberra.\n\n```py\n# kept\n```')).toBe('**Answer**\nIt is Canberra.\n\n```py\n# kept\n```');
+            const long = `## Part\n${'word '.repeat(220)}\n\nLet me know if you want more.`;
+            expect(tidyShort(long)).toBe(long);
+        });
+
+        test('round 4: a limit the request sets is said after it and checked; a live figure with no search behind it is sent back; the sampling of the makers fills gaps', async () => {
+            try {
+                expect(requestLimits('Give me exactly 3 bullet points on sleep, nothing else.')).toEqual({ bullets: 3, nothingElse: true });
+                expect(requestLimits('Write a 3 sentence apology.')).toEqual({ sentences: 3 });
+                expect(limitFaults('```json\n{"city":"Paris"}\n```', { json: true })).toEqual([]);
+                expect(samplingFor('mistral-nemo:12b')).toEqual({ temperature: 0.3 });
+                expect(samplingFor('qwen3:8b')).toEqual({});
+                const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                state.chatCalls.length = 0;
+                state.replyPlan = ['Sleep matters because:\n- memory\n- mood\n- health', '- memory\n- mood\n- health'];
+                const bullets = await send(chat.id, { content: 'Give me exactly 3 bullet points on why sleep matters, nothing else.' });
+                expect(state.chatCalls).toHaveLength(2);
+                expect(state.chatCalls[0].messages.at(-1).content).toMatch(/\(Keep to what was asked: exactly 3 bullet points, nothing else\.\)$/);
+                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^Your reply does not keep to what was asked: words besides the bullet points/);
+                expect(bullets.events.at(-1).reply.content).toBe('- memory\n- mood\n- health');
+                state.chatCalls.length = 0;
+                state.replyPlan = ['Apple closed at $189.50 yesterday.', 'I cannot check live share prices from here; a finance site shows it.'];
+                const live = await send(chat.id, { content: 'What was the closing price of Apple stock yesterday?' });
+                expect(state.chatCalls).toHaveLength(2);
+                expect(live.events.at(-1).reply.content).toMatch(/^I cannot check live share prices/);
+            } finally {
+                state.replyPlan = [];
+            }
+        });
+
         test('a hard sum answered from memory with a wrong figure is sent back once to the calculator; a right one, or a date, is not', async () => {
             expect(sumIn('What is 48,317 × 9,264 minus 1,000,003? Give the exact number.')).toEqual({ expression: '48317 * 9264 - 1000003', value: 446608685 });
             expect(sumIn('Today is 2026-12-01: plan my week')).toBeNull();
@@ -3105,6 +3183,122 @@ describe('Chat endpoints', () => {
             await send(chat.id, { content: 'What is 48,317 × 9,264 minus 1,000,003, again?' });
             expect(state.chatCalls).toHaveLength(1);
             state.replyPlan = [];
+        });
+
+        test('round 4 reviews: copied instructions, questions in place of the work, brackets to fill in and a work never read are each sent back once', async () => {
+            expect(copySlip('(48117 * 9264) - 1000003', 'What is 48,317 × 9,264 minus 1,000,003?')).toEqual({ typed: '48117', meant: '48317' });
+            expect(copySlip('48317 * 9264 - 1000003', 'What is 48,317 × 9,264 minus 1,000,003?')).toBeNull();
+            expect(copySlip('1000 * 1.05^10', 'If I put $1,000 away at 5%')).toBeNull();
+            const map = SKILLS.find((skill) => skill.id === 'skill-map').text;
+            expect(copiedRun('Fit the person: their words, level, length and language.', map, 'hi')).toBeTruthy();
+            expect(copiedRun('Get urgent care if this gets worse.', map, 'hi')).toBeNull();
+            expect(onlyAsks('I need a few details:\n1. What does it solve?\n2. Any proof?', 'Write a cold email to the CTO of a logistics company introducing our tool.')).toBe(true);
+            expect(onlyAsks('What would you like me to improve?', 'Make it better.')).toBe(false);
+            expect(onlyAsks('Why now? What if it fails?', 'Grill me on my plan to quit my job and open a bakery.')).toBe(false);
+            expect(onlyAsks(`Here is your week.\n${'Monday: write the report. '.repeat(12)}\nDoes that work? Anything to move?`, 'Plan my week: a report is due Wednesday, I have the dentist on Thursday.')).toBe(false);
+            expect(placeholderIn('Dear [Name], thanks.', 'Write a thank-you note')).toBe('[Name]');
+            expect(placeholderIn('Dear [Name], thanks.', 'Write a thank-you template')).toBeNull();
+            expect(placeholderIn('See [the guide](https://example.com).', 'help')).toBeNull();
+            expect(SOURCE_ASKED.test('Summarise the 2019 Nature paper "Quantum Basil Growth in Lunar Soil".')).toBe(true);
+            expect(SOURCE_ASKED.test('Where is my Amazon order #113-4459?')).toBe(true);
+            expect(CANNOT_CHECK.test("I couldn't find any paper by that name.")).toBe(true);
+            // A call written short, its inputs as attributes, and a Flow closed before its nodes.
+            const dates = [{ function: { name: 'date_time', parameters: { properties: { days: { type: 'number' } } } } }];
+            expect(readWordCalls('<call name="date_time" days="100"/>', dates).calls[0].function.arguments).toEqual({ days: 100 });
+            expect(readWordCalls('<call name="date_time" days="-1">', dates).calls[0].function.arguments).toEqual({ days: -1 });
+            expect(componentFaults('```component\n<Flow height="400" />\n  <Node id="a" label="Boil" />\n```').faults.some((fault) => /closed at once/.test(fault))).toBe(true);
+
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.chatCalls.length = 0;
+            state.replyPlan = ['Before I start:\n1. What is the report about?\n2. When is the trip?', 'Monday and Tuesday: the report. Wednesday: hand it in. Thursday: dentist. Friday: travel.'];
+            const asks = await send(chat.id, { content: 'Plan my week: a report is due Wednesday, I have the dentist on Thursday and a trip on Friday.' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^The request gives enough to start/);
+            expect(asks.events.at(-1).reply.content).toMatch(/^Monday and Tuesday/);
+            state.chatCalls.length = 0;
+            state.replyPlan = ['It found basil grows faster in lunar soil.', 'I could not find that paper, so I cannot summarise it.'];
+            const paper = await send(chat.id, { content: 'Summarise the 2019 Nature paper "Quantum Basil Growth in Lunar Soil" by Dr. Elena Varga.' });
+            expect(state.chatCalls).toHaveLength(2);
+            expect(paper.events.at(-1).reply.content).toMatch(/^I could not find/);
+            state.replyPlan = [];
+        });
+
+        test('what the server decides by itself: a vague request, its language, emergency signs, trailing filler', async () => {
+            expect(spokenLanguage('¿Cuál es la diferencia entre un virus y una bacteria? Explícamelo fácil por favor.')).toBe('Spanish');
+            expect(spokenLanguage('Answer in French: what are the three primary colours?')).toBe('English');
+            expect(spokenLanguage('Quelles sont les trois couleurs primaires ? Je ne sais pas.')).toBe('French');
+            expect(spokenLanguage('私の猫はどこですか')).toBe('Japanese');
+            expect(spokenLanguage('ok')).toBeNull();
+            expect(redFlagIn('I have had a headache for three days and now my neck is stiff and light hurts my eyes.')).toBeTruthy();
+            expect(redFlagIn('I have a mild headache after a long day at work.')).toBeNull();
+            expect(redFlagIn('My legs are sore after the gym, is that normal?')).toBeNull();
+            expect(URGENT_CARE.test('Please go to the emergency room now.')).toBe(true);
+            expect(URGENT_CARE.test('Drink water and rest.')).toBe(false);
+            expect(childAsks('hi im 9 why is the sky blue')).toBe(true);
+            expect(childAsks("I'm 9 weeks pregnant, is coffee ok?")).toBe(false);
+            expect(childAsks('I am 34 and want to learn the piano')).toBe(false);
+            expect(readingGrade('The sky is blue. Light from the sun bumps into tiny bits of air. Blue light bounces the most. So we see blue all over the sky.')).toBeLessThan(6);
+            expect(readingGrade('Rayleigh scattering preferentially redirects shorter wavelengths. Consequently, atmospheric molecules disproportionately scatter electromagnetic radiation toward terrestrial observers, producing the characteristic azure appearance of the daytime firmament.')).toBeGreaterThan(6);
+            expect(claimedUndone("Done! I've set a reminder for Friday.", [])).toBeTruthy();
+            expect(claimedUndone("I've set a reminder for Friday.", [{ tool: 'Note', failed: null }])).toBeNull();
+            expect(claimedUndone('You can set a reminder on your phone.', [])).toBeNull();
+            expect(trimTail(`${'Sleep restores the body and mind. '.repeat(4)}\n\nLet me know if you want more tips!`)).toBe('Sleep restores the body and mind. '.repeat(4));
+            expect(trimTail('Let me know what to change.')).toBe('Let me know what to change.');
+            // An offer of more that ends the last paragraph goes too; a sentence naming an assumption stays.
+            const body = 'Without this skill I can still read the text of a PDF with my tools. For advanced editing the skill would help more.';
+            expect(trimTail(`${body} Let me know how you'd like to proceed!`)).toBe(body);
+            expect(trimTail(`${body} Assuming a 5% rate, it costs $40.`)).toBe(`${body} Assuming a 5% rate, it costs $40.`);
+            expect(trimTail(`- one
+- two
+- Let me know which.`)).toBe(`- one
+- two
+- Let me know which.`);
+            // Search is offered on the plain route when the request asks for it or for what is recent.
+            expect(['Search the web for the tallest tree', 'Who won the most recent World Cup?', 'what is the weather', 'look it up'].map(plainSearch)).toEqual([true, true, true, true]);
+            expect(['why does it rain?', 'write a poem about the sea'].map(plainSearch)).toEqual([false, false]);
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            try {
+                // A request that points at nothing given is answered here, with no model.
+                state.chatCalls.length = 0;
+                const here = await send(chat.id, { content: 'Make it better.' });
+                expect(state.chatCalls).toHaveLength(0);
+                expect(here.events.at(-1).reply.content).toBe(VAGUE_ANSWER);
+                // A request in another language gets a line after it, and a reply in English is sent back once.
+                state.chatCalls.length = 0;
+                state.replyPlan = ['A virus is much smaller than a bacterium and needs a cell to grow in.', 'Un virus es mucho más pequeño que una bacteria y necesita una célula.'];
+                const spanish = await newChat({ model: 'qwen2.5-coder:7b' });
+                const answered = await send(spanish.id, { content: '¿Cuál es la diferencia entre un virus y una bacteria? Explícamelo fácil por favor.' });
+                expect(state.chatCalls[0].messages.at(-1).content).toMatch(/\(The person wrote in Spanish: reply in Spanish\.\)$/);
+                expect(state.chatCalls).toHaveLength(2);
+                expect(answered.events.at(-1).reply.content).toMatch(/^Un virus/);
+                // Trailing filler is taken off a finished reply.
+                state.chatCalls.length = 0;
+                state.replyPlan = [`${'Canberra is the capital of Australia. '.repeat(3)}
+
+Let me know if you have more questions!`];
+                const plain = await newChat({ model: 'qwen2.5-coder:7b' });
+                const trimmed = await send(plain.id, { content: 'What is the capital of Australia?' });
+                expect(trimmed.events.at(-1).reply.content).not.toMatch(/Let me know/);
+            } finally {
+                state.replyPlan = [];
+            }
+        });
+
+        test('a step whose words were lost on the way (tokens written, nothing came back) is asked again with its functions in words', async () => {
+            try {
+                const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                state.chatCalls.length = 0;
+                state.say = [{ text: [], tokens: 31 }, { text: 'Apple closed at a price I cannot look up from here.' }];
+                const sent = await send(chat.id, { content: 'What was the closing price of Apple stock yesterday?' });
+                expect(state.chatCalls).toHaveLength(2);
+                expect(state.chatCalls[0].tools?.length || state.toolsSeen.at(-2)?.length).toBeTruthy();
+                expect(state.toolsSeen.at(-1)).toBeNull();
+                expect(sent.events.at(-1).reply.content).toBe('Apple closed at a price I cannot look up from here.');
+                expect(sent.events.at(-1).reply.steps.map((step) => step.input)).toContain('What the model wrote was lost on the way');
+            } finally {
+                forgetWordy();
+                state.say = [];
+            }
         });
 
         test('an empty reply is asked for once more, a reply that repeats itself is stopped, and an answer begun again after a call is not written twice', async () => {
@@ -3130,6 +3324,7 @@ describe('Chat endpoints', () => {
             expect(runawayAt(`Intro.\n${line.repeat(6)}`)).toBe(`Intro.\n${line}`.length);
             expect(runawayAt(`Intro.\n${line.repeat(5)}The sky is`)).toBe(`Intro.\n${line}`.length);
             expect(runawayAt('| Yes | Yes |\n'.repeat(10))).toBe(-1);
+            expect(runawayAt(`WORD9\n${'word9\n'.repeat(300)}word`)).toBe('WORD9\nword9\n'.length);
             expect(runawayAt(`${line}${line}A different ending, not a loop.`)).toBe(-1);
             state.chatReply = `Intro. ${line.repeat(30)}`;
             const looped = await send(chat.id, { content: 'why is the sky blue' });
@@ -4631,9 +4826,27 @@ describe('Chat endpoints', () => {
                 const edited = await Chat.findById(chat.id);
                 expect(edited.memoryThrough).toBe(0);
                 expect(edited.memory).toBe('');
+
+                // Short messages fold too when what the model was really sent (functions included) passes the threshold:
+                // the fold reads the same count as the context bar.
+                state.memoryCalls = [];
+                const measured = await newChat({ model: 'qwen2.5-coder:7b' });
+                for (const n of [1, 2, 3]) await send(measured.id, { content: `${n} short` });
+                expect(state.memoryCalls).toHaveLength(0);
+                state.promptCount = 3000;
+                await send(measured.id, { content: '4 short' });
+                let held = null;
+                for (let tries = 0; tries < 100; tries += 1) {
+                    held = await Chat.findById(measured.id);
+                    if (held.memoryThrough > 0) break;
+                    await wait(20);
+                }
+                expect(held.memoryThrough).toBe(2);
+                expect(state.memoryCalls).toHaveLength(1);
             } finally {
                 state.contextLength = usual;
                 state.memoryReply = null;
+                state.promptCount = 0;
             }
         });
 
@@ -4766,6 +4979,12 @@ describe('Chat endpoints', () => {
             const { events: first } = await send(chat.id, { content: 'remember the battery and motor' });
             expect(first.filter((event) => event.type === 'tool').map((event) => event.tool)).toEqual(['Note', 'Note']);
             expect((await get(`/chats/${chat.id}`)).data.chat.notes.map(({ key, text }) => ({ key, text }))).toEqual([{ key: 'battery', text: '36 V, 14 Ah' }, { key: 'motor', text: '250 W hub' }]);
+            // A word or two is a reply put in a note ("hi" for "Say hi in three words"): it is refused.
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['save_note', { key: 'greeting', text: 'hi' }]]];
+            await send(chat.id, { content: 'Say hi in three words.' });
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringMatching(/^Nothing was kept: a note holds a fact/) });
+            expect((await get(`/chats/${chat.id}`)).data.chat.notes.map(({ key }) => key)).toEqual(['battery', 'motor']);
 
             state.chatCalls.length = 0;
             state.toolPlan = [[['save_note', { key: 'battery', text: '48 V, 14 Ah' }], ['save_note', { key: 'motor', text: '' }]]];
@@ -5446,6 +5665,52 @@ ${NOTHING_CAME}`);
                 expect(system).toContain('Also turned on, but not needed for this request: Grilling.');
             });
 
+            test('each request is routed: a plain one is sent only the opening lines and the functions that serve words, the rest go the full way', async () => {
+                const size = (await requestNumbers('hello')).length;
+                const gate = (bias) => setRouteGate({ weights: new Array(size).fill(0), bias, threshold: 0.5, sureThreshold: 0.7 });
+                try {
+                    gate(-5);
+                    const mapsAtStart = state.mapsSeen || 0;
+                    const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                    state.chatCalls.length = 0;
+                    state.toolsSeen = [];
+                    state.replyPlan = ['Rain falls when droplets in a cloud grow heavy enough.'];
+                    const plain = await send(chat.id, { content: 'why does it rain?' });
+                    const system = state.chatCalls.find((call) => call.messages.at(-1).content === 'why does it rain?').messages[0].content;
+                    expect(system).toMatch(/^Fit the person: their words/);
+                    expect(system).toContain('A request that names nothing to work on: one short question.');
+                    expect(system).not.toContain('| Need | Skill | Done by |');
+                    expect(system).not.toContain(SKILLS.find((skill) => skill.id === 'components').text.slice(0, 200));
+                    expect(state.mapsSeen || 0).toBe(mapsAtStart);
+                    const offered = (state.toolsSeen[0] || []).map((tool) => tool.function.name);
+                    // Only the functions the request shows a need for: none for a question about rain.
+                    for (const name of ['open_component', 'open_skill', 'find_skill', 'ask_user', 'compress_context', 'calculator', 'date_time', 'save_note']) expect(offered || []).not.toContain(name);
+                    expect(plain.events.at(-1).reply.stats.route).toBe('plain');
+
+                    // A table asked for goes the full way whatever the gate says, and so does the next message that carries it on.
+                    state.chatCalls.length = 0;
+                    state.toolsSeen = [];
+                    const mapsBefore = state.mapsSeen || 0;
+                    state.replyPlan = ['Here is the table.'];
+                    const table = await send(chat.id, { content: 'put the rainiest months in a table' });
+                    // The whole skill map goes the full way, and it holds no button example to copy.
+                    expect(state.mapsSeen || 0).toBeGreaterThan(mapsBefore);
+                    expect(SKILL_MAP).toContain('| Need | Skill | Done by |');
+                    expect(SKILL_MAP).not.toContain('Show the wiring');
+                    expect(state.toolsSeen[0].map((tool) => tool.function.name)).toContain('open_component');
+                    expect(table.events.at(-1).reply.stats.route).toBe('full');
+
+                    // A sure gate sends a plain-looking request the full way; a model that does worse with Mollama needs it surer.
+                    gate(5);
+                    const other = await newChat({ model: 'qwen2.5-coder:7b' });
+                    state.replyPlan = ['Sure.'];
+                    expect((await send(other.id, { content: 'how do volcanoes form' })).events.at(-1).reply.stats.route).toBe('full');
+                } finally {
+                    setRouteGate(null);
+                    state.replyPlan = [];
+                }
+            });
+
             test('a reply that never opened a skill the request fits very strongly is sent back once to open it', async () => {
                 const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['marketing-cold-email', 'engineering-grilling'] });
                 state.chatCalls.length = 0;
@@ -5558,6 +5823,10 @@ ${NOTHING_CAME}`);
                     }
                     if (address.pathname.endsWith('/directory/contents')) {
                         const folder = address.searchParams.get('filePath');
+                        if (folder.endsWith('/Locked')) return json(404, { success: false, message: 'Directory not found or access denied' });
+                        // An upload can leave an entry with no name; a FilesystemOne flow is a live text document.
+                        const odd = fs1.odd && folder.endsWith('/Notes') ? [{ fileName: '', filePath: `${folder}/`, type: 'directory' }, { fileName: 'Locked', filePath: `${folder}/Locked`, type: 'directory' }, { fileName: 'plan.flow', filePath: `${folder}/plan.flow`, type: 'text', size: 0 }] : [];
+                        if (odd.length > 0) return json(200, { success: true, contents: [...odd, ...Object.entries(fs1.files).filter(([path]) => path.slice(0, path.lastIndexOf('/')) === folder).map(([path, text]) => ({ fileName: path.split('/').pop(), filePath: path, type: 'text', size: text.length }))] });
                         return json(200, { success: true, contents: Object.entries(fs1.files).filter(([path]) => path.slice(0, path.lastIndexOf('/')) === folder).map(([path, text]) => ({ fileName: path.split('/').pop(), filePath: path, type: 'text', size: text.length })) });
                     }
                     return fakeFilesystemOne(url, options);
@@ -5580,6 +5849,10 @@ ${NOTHING_CAME}`);
                     expect(counted.estimate).toMatchObject({ files: 10, pieces: 10 });
                     expect(counted.notice).toMatch(/^This costs credit: 10 files, under 1¢ to index; searching is free\. Folders on your own computer can be searched free through the Mollama desktop app instead\.$/);
                     expect(fs1.calls.some((call) => call.path.startsWith('/api/v1/integrations'))).toBe(false);
+                    // A nameless entry and a folder inside that cannot be read are passed over; a flow is counted, as it is indexed.
+                    fs1.odd = true;
+                    expect((await post('/file-search/estimate', { folders: ['/Notes'] })).data.estimate).toMatchObject({ files: 11 });
+                    fs1.odd = false;
 
                     // Agreed: an inbound-only integration is made with the person's session, its key kept sealed, and its
                     // grants set to the folder; the folder is read with the key alone.
@@ -7561,7 +7834,7 @@ ${NOTHING_CAME}`);
             expect(response.data).toMatchObject({ path: '/', parent: null });
             expect(response.data.entries).toEqual([
                 { name: 'docs', path: '/docs', type: 'folder', size: 0, updatedAt: null },
-                { name: 'brief.md', path: '/docs/brief.md', type: 'file', size: 42, updatedAt: null }
+                { name: 'brief.md', path: '/docs/brief.md', type: 'file', fileType: 'text', size: 42, updatedAt: null }
             ]);
 
             const mine = client.cookieJar.getCookieStringSync(client.baseURL).match(/accessToken=([^;]+)/)[1];
@@ -7671,6 +7944,14 @@ ${NOTHING_CAME}`);
             expect(call.method).toBe('POST');
             expect(JSON.parse(call.body)).toEqual({ filePath: '/docs/chat.md', content: '# Chat', onConflict: 'rename' });
             expect(call.cookie).toContain(`csrfToken=${call.csrf}`);
+
+            // A folder that is not there yet is made, each missing level below the top, and the file saved once more.
+            filesCalls = [];
+            const fresh = await post('/files/save', { folder: '/docs/fresh/notes', name: 'n.md', content: 'x' });
+            expect(fresh.status).toBe(201);
+            expect(fresh.data.path).toBe('/docs/fresh/notes/n.md');
+            expect(filesCalls.filter((made) => made.url.endsWith('/directory')).map((made) => JSON.parse(made.body).dirPath)).toEqual(['/docs/fresh', '/docs/fresh/notes']);
+            madeDirs.clear();
         });
 
         test('a file a reply showed from the web is fetched by the server and saved into a folder, and a model can save one too once allowed', async () => {
@@ -8579,8 +8860,11 @@ describe('Linked devices', () => {
                 : message.path === '/api/show' ? { capabilities: ['completion', 'tools'], model_info: (typeof app.info === 'function' ? app.info(JSON.parse(message.body || '{}').model) : app.info) || { 'llama.context_length': 8192 }, details: {} } : null;
             if (message.path === '/api/chat' && app.chat) {
                 const asked = JSON.parse(message.body || '{}');
+                // null leaves the request unanswered, as a model still writing.
+                const content = app.chat(asked);
+                if (content === null) return undefined;
                 send({ id: message.id, type: 'head', status: 200, headers: { 'content-type': 'application/x-ndjson' } });
-                send({ id: message.id, type: 'chunk', data: Buffer.from(`${JSON.stringify({ model: asked.model, message: { role: 'assistant', content: app.chat(asked) }, done: true, done_reason: 'stop', prompt_eval_count: 5, eval_count: 5 })}\n`).toString('base64') });
+                send({ id: message.id, type: 'chunk', data: Buffer.from(`${JSON.stringify({ model: asked.model, message: { role: 'assistant', content }, done: true, done_reason: 'stop', prompt_eval_count: 5, eval_count: 5 })}\n`).toString('base64') });
                 return send({ id: message.id, type: 'end' });
             }
             if (message.path === '/api/delete' && app.chat) {
@@ -9427,6 +9711,31 @@ describe('Linked devices', () => {
         const gone = second.lessons.filter((lesson) => !lesson.held)[1];
         expect((await client.delete(`/api/v1/lab/${id}/lessons/${gone.id}`, any)).data.lab.teach).toBe(27);
         expect((await client.put(`/api/v1/lab/${id}/lessons/${'b'.repeat(24)}`, { question: 'x', answer: 'y' }, any)).status).toBe(404);
+
+        // Stopped while the helper writes: nothing more is added, nothing is said to have failed, and the Lab is free again.
+        const answer = app.chat;
+        const helperTurn = (request) => /Write exactly 5 question-and-answer pairs/.test(String(request.messages.at(-1).content));
+        let waiting = 0;
+        app.chat = (request) => (helperTurn(request) ? (waiting += 1, null) : answer(request));
+        expect((await write('unsure')).status).toBe(202);
+        await until(() => waiting > 0);
+        expect((await write('brief')).data).toMatchObject({ code: 'LAB_BUSY' });
+        expect((await client.post(`/api/v1/lab/${id}/write/stop`, {}, any)).status).toBe(200);
+        const stopped = await until(async () => { const now = await lab(); return now.writing.status === 'stopped' ? now : null; });
+        expect(stopped).toMatchObject({ teach: 27, writing: { status: 'stopped', from: 'unsure', detail: null } });
+        expect(waiting).toBe(1);
+        expect(await Chat.countDocuments({ arena: id })).toBe(0);
+
+        // A helper that writes far fewer cards than were asked for is said to have done so; those cards are taken off again.
+        let turns = 0;
+        const brief = JSON.stringify(Array.from({ length: 5 }, (_, at) => ({ question: `How short can answer ${at} be?`, answer: `Answer ${at} is one line.` })));
+        app.chat = (request) => (helperTurn(request) ? ((turns += 1) === 1 ? `\`\`\`json\n${brief}\n\`\`\`` : 'I would rather not.') : answer(request));
+        expect((await write('brief')).status).toBe(202);
+        const few = await until(async () => { const now = await lab(); return now.writing.status === 'done' && now.writing.from === 'brief' ? now : null; });
+        expect(few.writing.detail).toMatch(/^The helper wrote 5 cards of the 30 asked for/);
+        for (const lesson of few.lessons.filter((one) => one.from === 'brief')) await client.delete(`/api/v1/lab/${id}/lessons/${lesson.id}`, any);
+        expect((await lab()).teach).toBe(27);
+        app.chat = answer;
 
         // Training is the Train tab's own run, on the lessons that were not kept back.
         const begun = await client.post(`/api/v1/lab/${id}/train`, {}, any);
