@@ -2576,6 +2576,14 @@ describe('Chat endpoints', () => {
     const remove = (path) => client.delete(`/api/v1${path}`);
     const events = (response) => String(response.data).trim().split('\n').map((line) => JSON.parse(line));
     const newChat = async (body = {}) => (await post('/chats', body)).data.chat;
+    // A chat whose skills were read earlier: a skill's build runs only once its page has been read in the chat.
+    const READ_NAMES = { 'hairline-hairline-create': 'Hairline Create', 'anatomy-anatomy': 'Anatomy', 'cadsmith-make-model': 'CadSmith Make Model', 'cadsmith-make-mechanism': 'CadSmith Make Mechanism', 'anthropic-algorithmic-art': 'Algorithmic Art', 'explainer-visual-explainer': 'Visual Explainer' };
+    const readChat = async (body) => {
+        const chat = await newChat(body);
+        const names = (body.skills || ['explainer-visual-explainer']).map((id) => READ_NAMES[id]).filter(Boolean);
+        await Chat.updateOne({ _id: chat.id }, { $push: { messages: { role: 'assistant', content: '', steps: names.map((name) => ({ tool: 'Skill', input: name })) } } });
+        return chat;
+    };
     const send = async (chatId, body) => {
         const response = await post(`/chats/${chatId}/messages`, body, { responseType: 'text', transformResponse: [(data) => data] });
         return { response, events: response.status === 200 ? events(response) : [] };
@@ -6276,7 +6284,7 @@ ${NOTHING_CAME}`);
             // A clock of its own and a colour of its own, both against the skill's rules.
             const wrong = riffle.replace(/\bhairline\s*\(\s*\{(?![\s\S]*\bhairline\s*\(\s*\{)/, (found) => `setTimeout(() => {}, 10);\nconst tint = "#ff0000";\n${found}`);
             expect(wrong).not.toBe(riffle);
-            const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+            const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
 
             // Both of the kit's own examples pass, so the checks are not stricter than the skill's.
             state.chatCalls.length = 0;
@@ -6315,10 +6323,23 @@ ${NOTHING_CAME}`);
             state.toolPlan = [];
         });
 
+        test('a skill\'s build called before its page was read opens the skill instead, and builds when called again', async () => {
+            const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['hairline_build', { code: 'const x = 1;' }]], [['hairline_build', { code: 'const x = 1;' }]]];
+            state.chatReply = 'Done.';
+            const { events: list } = await send(chat.id, { content: 'draw a spring' });
+            const opened = state.chatCalls[1].messages.at(-1).content;
+            expect(opened).toMatch(/^hairline_build was not run: the Hairline Create skill had not been read in this chat\. Here it is\. Work by it, then call hairline_build again\.\n\nSKILL: Hairline Create/);
+            // Once read, the same call builds (this one finds nothing to build).
+            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built\./);
+            expect(list.at(-1).reply.steps.map((step) => [step.tool, step.input])).toEqual([['Skill', 'Hairline Create'], ['Hairline build', 'Hairline Create']]);
+        });
+
         test('what a skill does with a command, Mollama does itself: the Hairline build shows the figure in the chat', async () => {
             const onDisk = (name) => fs.readFileSync(new URL(`../../server/instructions/library/hairline/hairline-hairline-create/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
             const terrain = onDisk('examples/terrain.js').trim();
-            const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+            const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
             state.chatCalls.length = 0;
             state.toolPlan = [
                 [['open_skill_file', { skill: 'hairline-hairline-create', file: 'kernel.js', until: 'var HL' }]],
@@ -6400,7 +6421,7 @@ ${NOTHING_CAME}`);
             setHairlineWait(300);
             try {
                 const build = async (code) => {
-                    const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+                    const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
                     state.chatCalls.length = 0;
                     state.toolPlan = [[['hairline_build', { code }]]];
                     await send(chat.id, { content: 'draw it' });
@@ -6428,7 +6449,7 @@ ${NOTHING_CAME}`);
                 probe = { errors: [], drawn: 40, bad: false };
                 expect(await build(riffle)).toMatch(/It was opened in a browser, the pointer and the slider were moved, and it ran without errors\./);
                 probe = { errors: ['Uncaught TypeError: topY.set is not a function'], drawn: 0, bad: false };
-                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
                 state.chatCalls.length = 0;
                 state.toolPlan = [1, 2, 3].map(() => [['hairline_build', { code: `${riffle}\n// ${state.toolPlan.length}${Math.random()}` }]]);
                 const { events } = await send(chat.id, { content: 'draw it' });
@@ -6490,7 +6511,7 @@ ${NOTHING_CAME}`);
                 terminate: async (id) => { ended.push(id); }
             });
             try {
-                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'anatomy-anatomy'] });
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'anatomy-anatomy'] });
                 const turn = async (plan) => {
                     state.chatCalls.length = 0;
                     state.toolPlan = plan.map((call) => [call]);
@@ -6596,8 +6617,8 @@ ${NOTHING_CAME}`);
                 state.chatCalls.length = 0;
                 state.toolPlan = [];
                 await send(small.id, { content: 'and again' });
-                expect(offeredAt(0)).toEqual(expect.arrayContaining(['anatomy_build', 'anatomy_change', 'open_skill_file']));
-                expect(offeredAt(0)).not.toContain('hairline_build');
+                // Calling Hairline's build before reading it opened Hairline, so its functions come too.
+                expect(offeredAt(0)).toEqual(expect.arrayContaining(['anatomy_build', 'anatomy_change', 'open_skill_file', 'hairline_build']));
 
                 // A floating line goes back once and is shown the second time with what is left.
                 const floating = 'PAGE dial-indicator.html\nPROBE {"errors":[],"drawn":362,"bad":false}\nline ends: 1 of 367 ends on 23 lines float\n  needle  end  nothing nearby\nconsole: clean\n';
@@ -6682,7 +6703,7 @@ ${NOTHING_CAME}`);
                 const built = ['cad-preview.obj', 'output/bracket.py', 'output/bracket.step', 'output/bracket.stl'];
 
                 // Two CadSmith skills on: their shared functions are offered once each.
-                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model', 'cadsmith-edit-model'] });
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model', 'cadsmith-edit-model'] });
                 outs.push({ out: `bracket volume 25859.4\n${facts([solid])}`, files: built });
                 const first = await turn(chat, [['cad_build', { code: script, name: 'Bracket.py' }]]);
                 expect(first.tools.filter((name) => name === 'cad_build')).toHaveLength(1);
@@ -6738,7 +6759,7 @@ ${NOTHING_CAME}`);
 
                 // A mechanism is run with the skill's own command and its summary comes back word for word, without
                 // the line that points at a viewer that is not here.
-                const moving = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-mechanism'] });
+                const moving = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-mechanism'] });
                 const summary = 'mech four_bar — PASS   4 parts · 3 joints (1 driver, 2 passive)\nΔprev: first run\nview: exported outside <repo>/output · shot: uv run mech shot four_bar\n';
                 outs.push({ out: summary + facts([], { status: 0, parts: 4 }), files: ['cad-preview.obj', 'output/four_bar.py', 'output/four_bar.mech/assembly.step', 'output/four_bar.mech/parts/crank.stl', 'output/four_bar.mech/scene.json'] });
                 const ran = await turn(moving, [['mech_run', { code: 'from mech import *\ndef build():\n    pass\nrun(build())', name: 'four_bar', params: 'crank=35 gap=0.4 x=$(rm) -rf' }]]);
@@ -6881,7 +6902,7 @@ ${NOTHING_CAME}`);
             let out = '';
             try {
                 // Without sandboxes the page is made all the same, and it is said that nobody has opened it.
-                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'anthropic-algorithmic-art'] });
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'anthropic-algorithmic-art'] });
                 const plain = await turn(chat, [['art_build', { title: 'Drift "one"', subtitle: 'Grains < noise', code: sketch, controls }]]);
                 expect(plain.tools).toEqual(expect.arrayContaining(['art_build', 'art_change']));
                 expect(plain.told[0]).toMatch(/^Built "Drift one" from the skill's viewer template and showed it to the user in the chat, with 2 controls\. It was not opened in a browser here\./);
@@ -7501,7 +7522,7 @@ ${NOTHING_CAME}`);
             });
             try {
                 // On by default for a model that can use tools, and offered only where its render can run.
-                const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                const chat = await readChat({ model: 'qwen2.5-coder:7b' });
                 const source = '<!doctype html><html><head><link rel="stylesheet" href="kit.css" data-ve-kit></head><body><main><h1>Cache</h1></main></body></html>';
                 state.chatCalls.length = 0;
                 state.toolPlan = [[['visual_explainer_render', { page: source, title: 'Cache reads' }]], [['visual_explainer_render', { page: source, title: 'Cache reads' }]]];
