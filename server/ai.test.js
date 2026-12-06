@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, closestExample } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, closestExample, indentFault, tidyExports } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -6346,6 +6346,9 @@ ${NOTHING_CAME}`);
             expect(closestExample(hairlineSkill, 'Draw a seesaw with a weight on each end.', 'examples/spring-button.js')).toBe('examples/lever.js');
             expect(closestExample(hairlineSkill, 'Draw two cogs turning.', 'examples/spring-button.js')).toBe('examples/gears.js');
             expect(closestExample(hairlineSkill, 'Draw a teapot.', 'examples/spring-button.js')).toBe('examples/spring-button.js');
+            const cadSkill = SKILLS.find((skill) => skill.id === 'cadsmith-make-model');
+            expect(closestExample(cadSkill, 'Make a 3D model of a pipe clamp for a 25 mm pipe with a screw hole in each ear.', 'examples/bracket.py')).toBe('examples/everyday/pipe-clamp.py');
+            expect(closestExample(cadSkill, 'Make an M8 hex nut.', 'examples/bracket.py')).toBe('examples/fasteners/hex-nut.py');
             // Once read, the same call builds (this one finds nothing to build).
             expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built\./);
             expect(list.at(-1).reply.steps.map((step) => [step.tool, step.input])).toEqual([['Skill', 'Hairline Create'], ['Hairline build', 'Hairline Create']]);
@@ -6770,6 +6773,21 @@ ${NOTHING_CAME}`);
                 expect(none.told[0]).toMatch(/^Nothing was run\. A CadSmith model is a build123d or CadQuery script/);
                 expect(none.told[1]).toMatch(/^Nothing was shown: the script ran but exported no model\. End it with export_step\(result, "\.\/output\/bracket\.step"\) and export_stl\(result, "\.\/output\/bracket\.stl"\)\./);
                 expect(uploads.length).toBeGreaterThan(sent);
+
+                // An export to a file outside ./output/ is put there before running, and a script with a block is
+                // not changed into one whose indents no longer line up: the lines that change named are shown instead.
+                const blocky = 'from build123d import *\nwidth = 40\nwith BuildPart() as part:\n    Box(80, width, 6)\nresult = part.part\nexport_step(result, "bracket")\nexport_stl(result, "bracket.stl")';
+                outs.push({ out: facts([solid]), files: built });
+                await turn(chat, [['cad_build', { code: blocky, name: 'bracket' }]]);
+                expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('result = part.part\nexport_step(result, "./output/bracket.step")\nexport_stl(result, "./output/bracket.stl")');
+                const before = uploads.length;
+                const broken = await turn(chat, [['cad_change', { change: [{ lines: '4', replace: 'export_step(result, "./output/bracket.step")' }] }]]);
+                expect(broken.told[0]).toMatch(/^Nothing was changed or run: after that change line 4 would break the script \(nothing is indented under line 3, which ends with a colon\)\. The script is as it was\. The lines that change named read:\nLines 2 to 6 of 7 \(line: text\):\n {3}2: width = 40\n {3}3: with BuildPart\(\) as part:\n {3}4: {5}Box\(80, width, 6\)/);
+                expect(uploads.length).toBe(before);
+                expect(indentFault('if a:\n    b = [1,\n2]\nc = 1')).toBeNull();
+                expect(indentFault('a = 1\n    b = 2')).toEqual({ line: 2, why: 'it is indented with no block above it' });
+                expect(indentFault('if a:\n        b = 1\n    c = 2')).toEqual({ line: 3, why: 'its indent matches no block above it' });
+                expect(tidyExports('from build123d import *\nresult = Box(1, 1, 1)', 'cube')).toBe('from build123d import *\nresult = Box(1, 1, 1)\n\nexport_step(result, "./output/cube.step")\nexport_stl(result, "./output/cube.stl")');
 
                 // Another kind of file is made from the model on the same computer and offered too.
                 outs.push({ out: 'EXPORTED output/bracket.glb 56312 3080\n', files: ['output/bracket.glb'] });
@@ -7217,7 +7235,7 @@ ${NOTHING_CAME}`);
                     expect(ran).toEqual(['x = 1\nprint(x\n', 'x = 1\nprint(x)\n']);
                     expect(first.asked[1]).toMatch(/SyntaxError: invalid syntax[\s\S]*The program is kept\. To mend it, send only what changes with change_program\.$/);
                     expect(first.asked[2]).toMatch(/^Nothing was changed or run\. The find text of change 1 is not in it\./);
-                    expect(first.asked[3]).toBe('Lines 2 to 2 of 2:\nprint(x');
+                    expect(first.asked[3]).toBe('Lines 2 to 2 of 2 (line: text):\n   2: print(x');
 
                     // It is still there for the next message, and a text that occurs twice is not guessed at.
                     const second = await turn(chat, [
