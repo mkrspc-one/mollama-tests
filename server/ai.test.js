@@ -4828,6 +4828,13 @@ Let me know if you have more questions!`];
                 expect(shownChat.memoryThrough).toBeGreaterThanOrEqual(2);
                 expect(shownChat.memory).toBe(state.memoryReply);
                 expect((await get(`/chats/${chat.id}`)).data.chat.messages).toHaveLength(10);
+                // Repeating the memory is repeating the person's own words, never "copied from its instructions".
+                const replyBefore = state.chatReply;
+                state.chatReply = 'You told me the user is planning a duck pond and the pond is 3 m across.';
+                const recalled = (await send(chat.id, { content: 'what was I planning?' })).events.at(-1).reply;
+                state.chatReply = replyBefore;
+                expect(recalled.steps.map((step) => step.tool)).not.toContain('Reply check');
+                expect((await Chat.findById(chat.id)).messages).toHaveLength(12);
 
                 // Editing a message the memory covers drops the memory.
                 await send(chat.id, { content: 'new first', editIndex: 0 });
