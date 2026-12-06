@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -6228,7 +6228,7 @@ ${NOTHING_CAME}`);
             const hairline = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
             const onDisk = (name) => fs.readFileSync(new URL(`../../server/instructions/library/hairline/hairline-hairline-create/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
             const paths = hairline.files.map((entry) => entry.path);
-            expect(paths).toEqual(['bench.html', 'build.mjs', 'concepts.md', 'examples/riffle.js', 'examples/terrain.js', 'kernel.js', 'look.md', 'look.mjs', 'read.mjs', 'rules.md', 'source.md', 'validate.mjs']);
+            expect(paths).toEqual(['bench.html', 'build.mjs', 'concepts.md', 'examples/gears.js', 'examples/lever.js', 'examples/README.md', 'examples/riffle.js', 'examples/slider.js', 'examples/spring-button.js', 'examples/terrain.js', 'kernel.js', 'look.md', 'look.mjs', 'read.mjs', 'rules.md', 'source.md', 'validate.mjs']);
             // The kit is its project's own, unchanged: the engine carries the mark its authors put on it.
             expect(onDisk('kernel.js')).toMatch(/^\/\* hairline kernel sha256:[0-9a-f]{64} \*\//);
             // Each skill that ships files has them beside its page, and every file it lists is there to read.
@@ -6338,6 +6338,9 @@ ${NOTHING_CAME}`);
             const { events: list } = await send(chat.id, { content: 'draw a spring' });
             const opened = state.chatCalls[1].messages.at(-1).content;
             expect(opened).toMatch(/^hairline_build was not run: the Hairline Create skill had not been read in this chat\. Here it is\. Work by it, then call hairline_build again\.\n\nSKILL: Hairline Create/);
+            // The skill comes with its index of worked figures and the smallest of them, to start from.
+            expect(opened).toContain('examples/README.md:');
+            expect(opened).toContain('examples/spring-button.js (a complete example that passes every check: start from it and change only what your request needs):');
             // Once read, the same call builds (this one finds nothing to build).
             expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built\./);
             expect(list.at(-1).reply.steps.map((step) => [step.tool, step.input])).toEqual([['Skill', 'Hairline Create'], ['Hairline build', 'Hairline Create']]);
@@ -6591,12 +6594,19 @@ ${NOTHING_CAME}`);
                 expect(twice.told[0]).toContain("translateAlong is one of the kit's functions, and kitScript() already puts every one of them into the page under its own name.");
                 expect(twice.told[0]).toMatch(/Where that is in what you sent \(line: text\):\n +\d+: [^\n]*translateAlong/);
                 // A find text that is not there comes back with the nearest lines, so they need not be asked for.
-                expect(twice.told[1]).toMatch(/^Nothing was changed or built\. The find text of change 1 is not in it\. Copy it exactly; show returns its lines\.\nThe nearest lines are \d+ to \d+:\n[\s\S]*const WIDTH = 600;/);
+                expect(twice.told[1]).toMatch(/^Nothing was changed or built\. The find text of change 1 is not in it\. Copy it exactly, or give lines instead of find \(such as 40-55\); show returns its lines\.\nThe nearest lines are \d+ to \d+:\n[\s\S]*const WIDTH = 600;/);
+                // A change may name lines instead of quoting them; line changes refer to the text before the call.
+                expect(applyChanges('a\nb\nc\nd', [{ lines: '2-3', replace: 'B\nC\nX' }])).toEqual({ code: 'a\nB\nC\nX\nd' });
+                expect(applyChanges('a\nb\nc\nd', [{ lines: '4', replace: 'D' }, { lines: '1', replace: 'A' }, { find: 'b', replace: 'B2' }])).toEqual({ code: 'A\nB2\nc\nD' });
+                expect(applyChanges('a\nb', [{ lines: '3-4', replace: 'x' }]).problem).toBe('The lines of change 1 are not lines of it: give them as 40-55, from 1 to 2.');
+                expect(applyChanges('a\nb\nc', [{ lines: '1-2', replace: 'x' }, { lines: '2', replace: 'y' }]).problem).toMatch(/name the same lines/);
                 // The same help is given to every skill's script: a Python error keeps to the model's own file.
                 expect(scriptHelp('import a\nx = 1\ny = z + 1\nprint(y)', 'Traceback (most recent call last):\n  File "/usr/lib/python3/runpy.py", line 1, in run\n  File "/root/job/main.py", line 3, in <module>\nNameError: name \'z\' is not defined')).toBe('\n\nWhere that is in what you sent (line: text):\n   1: import a\n   2: x = 1\n   3: y = z + 1\n   4: print(y)');
                 expect(scriptHelp(example, 'Nothing was built. The build script is too long.')).toBe('');
                 const riffle = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/riffle.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
                 expect(kernelHelp(riffle)).toBe('');
+                // The short worked figures call only what the kernel has.
+                for (const name of ['spring-button', 'lever', 'gears', 'slider']) expect(kernelHelp(fs.readFileSync(new URL(`../../server/instructions/library/hairline/hairline-hairline-create/examples/${name}.js`, import.meta.url), 'utf8'))).toBe('');
                 expect(kernelHelp(riffle.replace('} = HL', ', registerTick } = HL'))).toMatch(/^\n\nregisterTick is not in HL\. The nearest is:\n- register\(stage, tick\): /);
 
                 // With little room a model is offered a skill's own functions and files only once it has opened it.
