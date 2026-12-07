@@ -248,6 +248,16 @@ describe('App Controller and Routes - Comprehensive Tests', () => {
                 // Structure depends on implementation
             });
 
+            test('gives requests and errors for each of the last 30 days, today last', async () => {
+                await testStartup.loginAsUser('admin');
+                const response = await client.get('/api/v1/logs/stats');
+                const daily = response.data.stats.trafficPatterns.daily;
+                expect(daily).toHaveLength(30);
+                expect(daily.at(-1).day).toBe(new Date().toISOString().slice(0, 10));
+                for (const day of daily) expect(day).toEqual({day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), requests: expect.any(Number), errors: expect.any(Number), refused: expect.any(Number), avgResponseTime: expect.any(Number)});
+                expect(daily.map((day) => day.day)).toEqual([...daily.map((day) => day.day)].sort());
+            });
+
             test('should support userId filtering', async () => {
                 await testStartup.loginAsUser('admin');
                 const userId = testStartup.user.id;

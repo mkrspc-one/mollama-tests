@@ -3636,6 +3636,33 @@ Let me know if you have more questions!`];
             }
         });
 
+        test('usage counts your replies by day, model and computer, beside the span before', async () => {
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            const day = 86400000;
+            const reply = (ago, model, extra = {}) => ({ role: 'assistant', content: 'ok', model, createdAt: new Date(Date.now() - ago), stats: { evalCount: 100, durationMs: 2000 }, ...extra });
+            await Chat.collection.updateOne({ _id: new mongoose.Types.ObjectId(chat.id) }, { $push: { messages: { $each: [
+                { role: 'user', content: 'hi', createdAt: new Date(Date.now() - 1000) },
+                reply(1000, 'qwen2.5-coder:7b'),
+                reply(day + 1000, 'qwen2.5-coder:7b'),
+                reply(2 * day, 'llama3.1:8b', { errorCode: 'OLLAMA_DOWN' }),
+                reply(10 * day, 'llama3.1:8b'),
+                reply(30 * day, 'llama3.1:8b')
+            ] } }, $set: { updatedAt: new Date() } });
+            const usage = (await get('/usage?days=7')).data;
+            expect(usage.span).toBe(7);
+            expect(usage.days).toHaveLength(7);
+            expect(usage.totals).toMatchObject({ replies: 3, tokens: 300, seconds: 6, failed: 1 });
+            expect(usage.before).toMatchObject({ replies: 1, tokens: 100 });
+            expect(usage.days.at(-1)).toMatchObject({ replies: 1, tokens: 100 });
+            expect(usage.models.map((one) => [one.model, one.replies])).toEqual([['qwen2.5-coder:7b', 2], ['llama3.1:8b', 1]]);
+            expect((await get('/usage?days=1000')).data.span).toBe(90);
+
+            const owner = client.authenticatedAs;
+            await testStartup.loginAsUser(owner === 'admin' ? 'user' : 'admin');
+            expect((await get('/usage')).data.totals.replies).toBe(0);
+            await testStartup.loginAsUser(owner || 'user');
+        });
+
         test('activity lists your own replies in progress and the downloads, and nobody else\'s replies', async () => {
             expect((await get('/activity')).data).toMatchObject({ replies: [], downloads: expect.any(Array) });
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
@@ -4127,6 +4154,7 @@ Let me know if you have more questions!`];
         ProgressBar: ['value', 'max', 'label', 'showPercentage', 'color', 'size', 'striped', 'animated'],
         CircularProgress: ['size', 'color'],
         Data: ['src', 'variant', 'key', 'label', 'as', 'colors'],
+        Chart: ['src', 'kind', 'x', 'y', 'series', 'title', 'unit', 'emphasis', 'height'],
         Flow: ['height', 'arrange', 'minimap', 'background', 'id', 'label', 'color', 'shape', 'size', 'weight', 'align', 'width', 'x', 'y', 'group', 'source', 'target', 'type', 'arrow', 'start', 'dashed', 'animated', 'labelsize', 'labelbg', 'from', 'to', 'bend', 'corner', 'collapsible', 'collapsed'],
         TreeView: ['label'],
         Image: ['src', 'alt', 'width', 'height'],
@@ -4171,6 +4199,15 @@ Let me know if you have more questions!`];
             expect(estimateTokens(COMPONENT_GUIDE)).toBeLessThan(1600);
         });
 
+        test('a Chart is checked like any component: its kinds come from its page, and its rows are its own', () => {
+            const block = (inside) => `\`\`\`component\n${inside}\n\`\`\``;
+            expect(componentFaults(block('<Chart kind="line" x="month" y="sales" unit="$">\n  <Row month="Jan" sales="12" />\n</Chart>')).faults).toEqual([]);
+            const wrong = componentFaults(block('<Chart kind="pie" x="part" y="share">\n  <Row part="A" share="3" />\n</Chart>'));
+            expect(wrong.valuesOnly).toBe(true);
+            expect(wrong.faults[0]).toContain('line, area, column, bar, stacked, segmented, scatter');
+            expect(componentFaults(block('<Chart height="tall"><Row a="1" /></Chart>')).faults[0]).toContain('must be a number');
+        });
+
         test('every component has its own page with all of its attributes, and nothing about the others', () => {
             expect(COMPONENT_PAGES.map((page) => page.name).sort()).toEqual([...BLOCK_NAMES].sort());
             const page = (name) => COMPONENT_PAGES.find((one) => one.name === name).text;
@@ -4191,6 +4228,7 @@ Let me know if you have more questions!`];
             }
             for (const part of ['<Row ', '<Column ']) expect(page('Data')).toContain(part);
             for (const part of ['<Node ', '<Edge ']) expect(page('Flow')).toContain(part);
+            expect(page('Chart')).toContain('<Row ');
             expect(page('TreeView')).toContain('<Item ');
             expect(page('Select')).toContain('<Option ');
             for (const value of ['solid', 'ghost', 'border-shadow']) expect(page('Button')).toContain(value);
@@ -9238,7 +9276,8 @@ ${NOTHING_CAME}`);
             state.loadHold = false;
             const stopped = await finished(started.id);
             expect(stopped.status).toBe('stopped');
-            expect(stopped.steps.map((step) => [step.state, step.result])).toEqual([['stopped', 'Some work.'], ['stopped', '']]);
+            expect(stopped.steps.map((step) => [step.state, step.result])).toEqual([['done', 'Some work.'], ['stopped', '']]);
+            expect(stopped.steps[0].message).toBe('Not reviewed: the run stopped before its review.');
         });
 
         test('a step whose computer is offline moves to another computer with the same model, or waits for the minutes it gives, as the step says', async () => {
@@ -9438,7 +9477,9 @@ ${NOTHING_CAME}`);
             const run = await finished((await post(`/arena/projects/${(await project(plan)).id}/runs`, { tokens: 100 })).data.run.id);
             expect(run).toMatchObject({ status: 'stopped', message: "The run's budget of 100 tokens ran out, so it stopped; what was finished is kept.", budget: { tokens: 100, credit: null } });
             expect(run.spent.tokens).toBeGreaterThanOrEqual(200);
-            expect(run.steps.map((step) => [step.id, step.state, step.result])).toEqual([['a', 'stopped', 'Some work.'], ['b', 'stopped', '']]);
+            // Work written before the budget ran out is kept as done, not reviewed; what never ran is stopped.
+            expect(run.steps.map((step) => [step.id, step.state, step.result])).toEqual([['a', 'done', 'Some work.'], ['b', 'stopped', '']]);
+            expect(run.steps[0].message).toBe('Not reviewed: the run stopped before its review.');
 
             const grouped = flow(['  <Group id="g" label="Small" tokens="100" />', node('a', 'writer', 'First', 'group="g" '), node('b', 'writer', 'Second', 'group="g" '), edge('a', 'b')].join('\n'));
             const capped = await finished((await post(`/arena/projects/${(await project(grouped)).id}/runs`, {})).data.run.id);
@@ -12504,6 +12545,16 @@ describe('Linked devices', () => {
             expect(device.keyHash).not.toBe(linkIn(machine).key);
             const listed = (await client.get('/api/v1/devices')).data.devices.find((one) => one.id === device.id);
             expect(listed).toMatchObject({ online: false, rental: response.data.rental.id });
+        });
+
+        test('a second machine with the same card is told apart by a number', async () => {
+            await credit(testStartup.admin.id, 5000);
+            await testStartup.loginAsUser('admin');
+            const first = await client.post('/api/v1/rentals', { flavor: 'n3-L40x1' }, any);
+            const second = await client.post('/api/v1/rentals', { flavor: 'n3-L40x1' }, any);
+            expect([first.status, second.status]).toEqual([201, 201]);
+            const names = await Promise.all([first, second].map(async (response) => (await Device.findById(response.data.rental.device)).name));
+            expect(names).toEqual(['Rented L40', 'Rented L40 2']);
         });
 
         test('no more machines at once than the rule allows, also when asked for twice at the same moment', async () => {
