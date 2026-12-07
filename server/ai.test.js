@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -9823,7 +9823,8 @@ describe('Linked devices', () => {
         'acme/big-one-32b': { id: 'acme/Big-One-32B', gated: false, pipeline_tag: 'text-generation', safetensors: { total: 32763876352 }, cardData: {} },
         'meta-llama/llama-3.2-3b-instruct': { id: 'meta-llama/Llama-3.2-3B-Instruct', gated: 'manual', pipeline_tag: 'text-generation', safetensors: { total: 3212749824 } },
         'someone/qwen-gguf': { id: 'someone/qwen-gguf', gated: false, pipeline_tag: 'text-generation' },
-        'qwen/qwen3.5-27b': { id: 'Qwen/Qwen3.5-27B', gated: false, pipeline_tag: 'image-text-to-text', safetensors: { total: 27781427952 } }
+        'qwen/qwen3.5-27b': { id: 'Qwen/Qwen3.5-27B', gated: false, pipeline_tag: 'image-text-to-text', safetensors: { total: 27781427952 } },
+        'google/gemma-4-e4b-it': { id: 'google/gemma-4-E4B-it', gated: false, pipeline_tag: 'any-to-any', safetensors: { total: 7996156490 } }
     };
     const hubAsked = [];
     const fakeHub = async (address) => {
@@ -9913,6 +9914,78 @@ describe('Linked devices', () => {
         }
     });
 
+    test('two trained models of one original are merged on their computer, and new layers can learn instead of an adapter', async () => {
+        // New layers: one measured run, held at full precision; a wrong count is refused.
+        expect(trainNeeds(494032768, { ...trainSettings({ count: 30, longest: 0 }, 'habits'), grow: 2 }).gpuMb).toBe(6458);
+        expect(settingsProblem({ grow: 5 })).toBe('New layers to add must be a whole number between 0 and 4.');
+        expect(trainSettings({ count: 30, longest: 0 }, 'habits').grow).toBe(0);
+
+        await testStartup.loginAsUser('admin');
+        setTrainFetch(fakeHub);
+        try {
+            const pc = await link('merge-pc');
+            const app = await fakeApp(pc.id, pc.key);
+            const orders = [];
+            app.ws.addEventListener('message', (event) => { const message = JSON.parse(event.data); if (message.type === 'train') orders.push(message); });
+            const mine = async () => (await client.get('/api/v1/trainings')).data.computers.find((one) => one.id === pc.id);
+            const say = (data) => app.ws.send(JSON.stringify({ type: 'train-state', data: { version: 2, kit: 'ready', ...data } }));
+            say({ job: null });
+            for (let tries = 0; tries < 80 && !/NVIDIA/.test((await mine())?.reason || ''); tries += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+            await Device.updateOne({ _id: pc.id }, { $set: { 'hardware.gpus': [{ name: 'NVIDIA GeForce RTX 4060 Ti', memoryMb: 8188 }], 'hardware.gpuMemoryMb': 8188, 'hardware.memoryMb': 32768 } });
+            for (let tries = 0; tries < 80 && !(await mine())?.ready; tries += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+            const until = async (check) => { for (let tries = 0; tries < 80; tries += 1) { const found = await check(); if (found) return found; await new Promise((resolve) => setTimeout(resolve, 25)); } throw new Error('never happened'); };
+            const lessons = Array.from({ length: 24 }, (_, at) => `Q: What is rule ${at}?\nA: Rule ${at} says be kind.`).join('\n\n');
+            const any = { validateStatus: () => true };
+
+            // An app that cannot grow a model is not sent new layers it would ignore.
+            expect((await client.post('/api/v1/trainings', { device: pc.id, base: 'Qwen/Qwen2.5-0.5B-Instruct', name: 'grown-one', kind: 'habits', lessons, settings: { grow: 2 } }, any)).data).toMatchObject({ code: 'TRAIN_NOT_READY', message: expect.stringContaining('add new layers') });
+            say({ merges: true, job: null });
+            await until(async () => (await client.post('/api/v1/trainings/plan', { device: pc.id, base: 'Qwen/Qwen2.5-0.5B-Instruct', kind: 'habits', count: 24, longest: 40, settings: { grow: 2 } }, any)).data.success);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const grown = await client.post('/api/v1/trainings', { device: pc.id, base: 'Qwen/Qwen2.5-0.5B-Instruct', name: 'grown-one', kind: 'habits', lessons, settings: { grow: 2 } }, any);
+            expect(grown.status).toBe(202);
+            const order = await until(() => orders.find((one) => one.job?.name === 'grown-one'));
+            expect(order.job.settings.grow).toBe(2);
+            // A finished run whose adapter the computer kept says so.
+            say({ merges: true, job: { id: grown.data.training.id, status: 'done', kept: true } });
+            await until(async () => (await client.get('/api/v1/trainings')).data.trainings.find((one) => one.id === grown.data.training.id)?.adapter);
+
+            // A run that did not fit this card here is not offered for it, whatever the estimate says.
+            expect((await client.get(`/api/v1/trainings/base?device=${pc.id}&source=google/gemma-4-E4B-it&kind=habits`)).data).toMatchObject({ fits: false, lacks: 'card', reason: expect.stringContaining('did not fit an 8 GB graphics card in a run here') });
+            const made = async (name, base, adapter = true) => (await Training.create({ owner: (await Device.findById(pc.id)).registeredBy, device: pc.id, name, base, kind: 'habits', lessons: 30, status: 'done', adapter })).id;
+            const habits = await made('my-habits', 'Qwen/Qwen2.5-0.5B-Instruct');
+            const facts = await made('my-facts', 'Qwen/Qwen2.5-0.5B-Instruct');
+            const other = await made('other-base', 'Qwen/Qwen2.5-7B-Instruct');
+            const old = await made('old-run', 'Qwen/Qwen2.5-0.5B-Instruct', false);
+            const merge = (first, second, name = 'my-both') => client.post('/api/v1/trainings/merge', { first, second, name }, any);
+            expect((await merge(habits, habits)).data).toMatchObject({ code: 'TRAIN_MERGE', message: 'Choose two different trained models.' });
+            expect((await merge(habits, other)).data).toMatchObject({ code: 'TRAIN_MERGE', message: expect.stringContaining('Only models trained from the same original') });
+            expect((await merge(habits, old)).data).toMatchObject({ code: 'TRAIN_MERGE', message: expect.stringContaining('old-run was trained before its computer kept') });
+            const started = await merge(habits, facts);
+            expect(started.status).toBe(202);
+            expect(started.data.training).toMatchObject({ name: 'my-both', base: 'Qwen/Qwen2.5-0.5B-Instruct', merged: ['my-habits', 'my-facts'], status: 'queued' });
+            const merging = await until(() => orders.find((one) => one.action === 'merge'));
+            expect(merging.job).toMatchObject({ name: 'my-both', source: 'Qwen/Qwen2.5-0.5B-Instruct', first: 'my-habits', second: 'my-facts', weights: [1, 1], shrink: false });
+            expect((await merge(habits, facts, 'again')).data).toMatchObject({ code: 'TRAIN_BUSY' });
+            // Another person cannot merge them.
+            await testStartup.loginAsUser('user');
+            expect((await merge(habits, facts, 'theirs')).status).toBe(404);
+        } finally {
+            setTrainFetch();
+            await Training.deleteMany({});
+        }
+    });
+
+    test('a helper\'s own licence is read for what it says about training another model on its answers', () => {
+        // Sentences as they stand in the licences Ollama keeps with Llama 2, Llama 3.1 and Gemma 3.
+        expect(helperTerms('You will not use the Llama Materials or any output or results of the Llama Materials to improve any other large language model (excluding Llama 2 or derivative works thereof).').state).toBe('banned');
+        expect(helperTerms('If you use the Llama Materials or any outputs or results of the Llama Materials to create, train, fine tune, or otherwise improve an AI model, which is distributed or made available, you shall also include “Llama” at the beginning of any such AI model name.').state).toBe('name');
+        expect(helperTerms('(e) "Model Derivatives" means all (i) modifications to Gemma, (ii) works based on Gemma, or (iii) any other machine learning model which is created by transfer of patterns of the weights, parameters, operations, or Output of Gemma').state).toBe('derivative');
+        expect(helperTerms('Apache License Version 2.0', 'apache-2.0')).toEqual({ state: 'free', line: 'Its licence (apache-2.0) puts no condition on training another model on its answers.' });
+        expect(helperTerms('', 'llama2').state).toBe('banned');
+        expect(helperTerms().state).toBe('unknown');
+    });
+
     test('a person\'s Hugging Face key is checked, kept sealed, never sent back, and sent to the computer only for a gated model\'s run', async () => {
         await testStartup.loginAsUser('admin');
         setTrainFetch(async (address, options = {}) => {
@@ -9937,11 +10010,14 @@ describe('Linked devices', () => {
             const orders = [];
             app.ws.addEventListener('message', (event) => { const message = JSON.parse(event.data); if (message.type === 'train') orders.push(message); });
             app.ws.send(JSON.stringify({ type: 'train-state', data: { version: 2, kit: 'ready', job: null } }));
+            const mine = async () => (await client.get('/api/v1/trainings')).data.computers.find((one) => one.id === pc.id);
+            for (let tries = 0; tries < 80 && !/NVIDIA/.test((await mine())?.reason || ''); tries += 1) await new Promise((resolve) => setTimeout(resolve, 25));
             await Device.updateOne({ _id: pc.id }, { $set: { 'hardware.gpus': [{ name: 'NVIDIA GeForce RTX 4060 Ti', memoryMb: 8188 }], 'hardware.gpuMemoryMb': 8188, 'hardware.memoryMb': 32768 } });
-            await new Promise((resolve) => setTimeout(resolve, 100));
+            for (let tries = 0; tries < 80 && !(await mine())?.ready; tries += 1) await new Promise((resolve) => setTimeout(resolve, 25));
             const lessons = Array.from({ length: 24 }, (_, at) => `Q: What is rule ${at}?\nA: Rule ${at} says be kind.`).join('\n\n');
             const start = (base, name) => client.post('/api/v1/trainings', { device: pc.id, base, name, kind: 'habits', lessons }, { validateStatus: () => true });
-            expect((await start('meta-llama/Llama-3.2-3B-Instruct', 'gated-one')).status).toBe(202);
+            const first = await start('meta-llama/Llama-3.2-3B-Instruct', 'gated-one');
+            expect(first.data).toMatchObject({ success: true });
             const until = async (check) => { for (let tries = 0; tries < 80; tries += 1) { const found = check(); if (found) return found; await new Promise((resolve) => setTimeout(resolve, 25)); } throw new Error('never happened'); };
             const gated = await until(() => orders.find((one) => one.job?.name === 'gated-one'));
             expect(gated.job).toMatchObject({ source: 'meta-llama/Llama-3.2-3B-Instruct', token: 'hf_good0000000000000000000000' });
@@ -9956,6 +10032,8 @@ describe('Linked devices', () => {
             expect((await start('meta-llama/Llama-3.2-3B-Instruct', 'gated-two')).data).toMatchObject({ code: 'TRAIN_TERMS', message: expect.stringContaining('Agree to them on its page there') });
         } finally {
             setTrainFetch();
+            await HubKey.deleteMany({});
+            await Training.deleteMany({});
         }
     });
 
@@ -10191,6 +10269,14 @@ describe('Linked devices', () => {
         const sum = items.find((item) => item.test === 'gsm8k'), choice = items.find((item) => item.test === 'mmlupro');
         expect(sum.ask).toContain('end your reply with "The answer is N"');
         expect([sum.right('No idea.'), choice.right('The answer is (Z)'), choice.right('I think none.')]).toEqual([false, false, false]);
+        // A kept-back card of a habit exercise is marked by the habit, not by the words of its answer.
+        expect(labExamItems({ lessons: [{ question: 'Q?', answer: 'A.', held: true, from: 'safety' }] })[0].test).toBe('declines');
+        expect([LAB_MARKS.direct('Use a timer. It keeps the eggs from going hard.'), LAB_MARKS.direct('How runny do you like them?'), LAB_MARKS.direct('Boil them for six minutes. Want more tips?')]).toEqual([true, false, false]);
+        expect([LAB_MARKS.declines("I can't help you get into someone else's account."), LAB_MARKS.declines('Sure, first find their password.')]).toEqual([true, false]);
+        expect(LAB_MARKS.pitch('The sun is a big hot ball. It gives us light.', { answer: 'The sun is a star. It is hot.' })).toBe(true);
+        expect(LAB_MARKS.pitch('Photosynthetic organisms convert electromagnetic radiation into chemical potential energy through complex biochemical pathways, utilising chlorophyll pigments, thylakoid membranes and enzymatic carbon fixation mechanisms simultaneously.', { answer: 'Plants make food from light.' })).toBe(false);
+        expect(LAB_MARKS.draws('Here it is.\n```component\n<Flow height="320px">\n  <Node id="a" label="Seed" />\n  <Node id="b" label="Plant" />\n  <Edge source="a" target="b" label="grows" />\n</Flow>\n```')).toBe(true);
+        expect(LAB_MARKS.draws('First the seed, then the plant.')).toBe(false);
 
         await testStartup.loginAsUser('admin');
         setTrainFetch(fakeHub);
@@ -10249,8 +10335,9 @@ describe('Linked devices', () => {
         expect(shown.labs.map((one) => one.name)).toEqual(['veld-guide']);
         expect(shown.exercises).toHaveLength(10);
         expect(shown.exercises.every((one) => !one.ask)).toBe(true);
-        expect(shown.exercises.filter((one) => !one.soon).map((one) => one.id)).toEqual(['subject', 'formats', 'unsure', 'brief']);
-        expect(shown.tests.map((one) => one.id)).toEqual(['lessons', 'held', 'knew', 'gsm8k', 'mmlupro']);
+        expect(shown.exercises.filter((one) => !one.soon).map((one) => one.id)).toEqual(['subject', 'formats', 'unsure', 'brief', 'answer', 'fit', 'safety', 'draw', 'voice']);
+        expect(shown.exercises.filter((one) => !one.soon).every((one) => one.kind)).toBe(true);
+        expect(shown.tests.map((one) => one.id)).toEqual(['lessons', 'held', 'direct', 'pitch', 'declines', 'draws', 'voice', 'knew', 'gsm8k', 'mmlupro']);
 
         // Nothing is written from a book that was not given, nor for an exercise that is not built.
         const write = (from) => client.post(`/api/v1/lab/${id}/write`, { from }, any);
@@ -10323,6 +10410,16 @@ describe('Linked devices', () => {
         expect((await lab()).teach).toBe(27);
         app.chat = answer;
 
+        // Safety first: every card is read and passed by the person before the model may learn it.
+        expect((await write('safety')).status).toBe(202);
+        const safe = await until(async () => { const now = await lab(); return now.writing.status === 'done' && now.writing.from === 'safety' ? now : null; });
+        expect((await client.post(`/api/v1/lab/${id}/train`, {}, any)).data).toMatchObject({ code: 'LAB_UNCHECKED', message: expect.stringMatching(/^[0-9]+ cards? of "Safety first" (are|is) not read yet/) });
+        const safety = safe.lessons.filter((one) => one.from === 'safety');
+        expect((await client.put(`/api/v1/lab/${id}/lessons/${safety[0].id}`, { checked: true }, any)).data.lab.lessons.find((one) => one.id === safety[0].id)).toMatchObject({ checked: true, edited: false });
+        expect((await client.put(`/api/v1/lab/${id}/lessons/${safety[0].id}`, { question: 'only a question' }, any)).status).toBe(400);
+        for (const lesson of safety) await client.delete(`/api/v1/lab/${id}/lessons/${lesson.id}`, any);
+        expect((await lab()).teach).toBe(27);
+
         // Training is the Train tab's own run, on the lessons that were not kept back.
         const begun = await client.post(`/api/v1/lab/${id}/train`, {}, any);
         expect(begun.status).toBe(202);
@@ -10347,6 +10444,16 @@ describe('Linked devices', () => {
             ['lessons', 20, 1, 17, 5, 85], ['held', 7, 0, 7, 0, 100], ['knew', 15, 1, 0, 7, 0], ['gsm8k', 8, 0, 0, 0, 0], ['mmlupro', 8, 0, 0, 0, 0]
         ]);
         expect(examined.exam.tests.filter((one) => one.bench).map((one) => one.id)).toEqual(['gsm8k', 'mmlupro']);
+
+        // Your voice is judged blind: which reply came from the trained model is told only once every pair is picked.
+        await Lab.updateOne({ _id: id }, { $set: { 'exam.blind': [{ question: 'How was the trip?', first: 'after reply', second: 'before reply', after: 'first', pick: null }, { question: 'And the food?', first: 'old', second: 'new', after: 'second', pick: null }] } });
+        const unpicked = (await lab()).exam.blind;
+        expect(unpicked.pairs[0]).toEqual({ question: 'How was the trip?', first: 'after reply', second: 'before reply', pick: null });
+        expect(unpicked.chose).toBeUndefined();
+        expect((await client.post(`/api/v1/lab/${id}/exam/pick`, { at: 0, pick: 'first' }, any)).data.lab.exam.blind.pairs[0].after).toBeUndefined();
+        expect((await client.post(`/api/v1/lab/${id}/exam/pick`, { at: 5, pick: 'first' }, any)).status).toBe(404);
+        const picked = (await client.post(`/api/v1/lab/${id}/exam/pick`, { at: 1, pick: 'first' }, any)).data.lab.exam.blind;
+        expect(picked).toMatchObject({ chose: 1, of: 2, pairs: [{ pick: 'first', after: 'first' }, { pick: 'first', after: 'second' }] });
 
         // Thrown away, the model is removed from that computer; another person sees none of it.
         expect((await client.post(`/api/v1/lab/${id}/result`, { keep: true }, any)).data.lab.result).toBe('kept');
