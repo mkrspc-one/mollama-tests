@@ -7152,24 +7152,22 @@ ${NOTHING_CAME}`);
                 };
                 const built = ['cad-preview.obj', 'output/bracket.py', 'output/bracket.step', 'output/bracket.stl'];
 
-                // With plans on: the first build is asked what it builds; a part of the plan with nothing named for it in
-                // the script is said once; the model's size and pieces are measured against the plan; and the views of it
+                // With plans on: a build may give a plan (never demanded: one with none runs unchecked);
+                // the model's size and pieces are measured against the plan; and the views of it
                 // come back as text, and as a picture to a model that can see.
                 setBuildPlans(true);
                 try {
                     const planned = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model'] });
                     const clamp = 'from build123d import *\n# band around the pipe\nband = Box(40, 15, 3)\nresult = band\nexport_step(result, "./output/clamp.step")\nexport_stl(result, "./output/clamp.stl")';
                     outs.push({ out: facts([{ file: 'clamp.stl', triangles: 12, bodies: 2, size: [40, 15, 3], watertight: true, volume: 1800 }], { views: 'Front, seen from -y (x across, z up):\n####' }), files: ['cad-preview.obj', 'cad-views.png', 'output/clamp.py', 'output/clamp.step', 'output/clamp.stl'] });
-                    const asked = await turn(planned, [['cad_build', { code: clamp, name: 'clamp' }], ['cad_build', { code: clamp, name: 'clamp', parts: 'band: half ring, 31 across, 3 thick\near: 10 × 15 × 3, each side, with a bolt hole', size: '62 × 15 × 19', pieces: 1 }], ['cad_build', { code: `${clamp}\n# ear`, name: 'clamp' }]]);
-                    expect(asked.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): Nothing was built yet: first say what you are building\.\nWHERE: the error names no line\.\nNEXT: Call this again with parts/);
-                    expect(asked.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): Nothing was built: your plan names "ear", but nothing in the script is named for it\./);
-                    expect(asked.told[2]).toMatch(/^FAILED \(attempt 3 of 8\): It measures 40 × 15 × 3 but the plan says about 62 × 15 × 19/);
-                    expect(asked.told[2]).toContain('It is 2 separate pieces, but the plan says one: parts that should be joined do not touch');
-                    expect(asked.told[2]).toContain('What it looks like (# nearest, + middle, . farthest');
-                    expect(asked.told[2]).toContain('Front, seen from -y (x across, z up):\n####');
-                    expect(asked.told[2]).toContain('This model cannot see pictures, so they were not sent.');
+                    const asked = await turn(planned, [['cad_build', { code: clamp, name: 'clamp', parts: 'band: half ring, 31 across, 3 thick\near: 10 × 15 × 3, each side, with a bolt hole', size: '62 × 15 × 19', pieces: 1 }], ['cad_build', { code: `${clamp}\n# ear`, name: 'clamp' }]]);
+                    expect(asked.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): It measures 40 × 15 × 3 but the plan says about 62 × 15 × 19/);
+                    expect(asked.told[0]).toContain('It is 2 separate pieces, but the plan says one: parts that should be joined do not touch');
+                    expect(asked.told[0]).toContain('What it looks like (# nearest, + middle, . farthest');
+                    expect(asked.told[0]).toContain('Front, seen from -y (x across, z up):\n####');
+                    expect(asked.told[0]).toContain('This model cannot see pictures, so they were not sent.');
                     // The plan may be what is wrong: the fault says so, and cad_change takes a corrected plan alone.
-                    expect(asked.told[2]).toContain(PLAN_MAY_BE_WRONG);
+                    expect(asked.told[0]).toContain(PLAN_MAY_BE_WRONG);
                     const clampFiles = ['cad-preview.obj', 'output/clamp.py', 'output/clamp.step', 'output/clamp.stl'];
                     const flat = { file: 'clamp.stl', triangles: 12, bodies: 2, size: [40, 15, 3], watertight: true, volume: 1800 };
                     // A reply that says it matches while the last build did not is sent back once.
