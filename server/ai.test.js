@@ -24,10 +24,10 @@ import {
     fitModel, fitPool, freeHardware, poolShareMb, splitBySpeed, poolSplit, rankCatalogue, memoryNeededMb, VERDICTS,
     GenerationQueue, extractText, estimateTokens, setFilesFetch, setFilesWakeMs, setSandboxClient, releaseSandboxes, PYTHON_HOOK, MAX_ATTACHMENT_BYTES,
     isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch,
-    poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
+    poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -5952,13 +5952,15 @@ ${NOTHING_CAME}`);
                     state.chatCalls.length = 0;
                     await send(chat.id, { content: 'What is the soil pH in the back beds?' });
                     const system = state.chatCalls[0].messages[0].content;
-                    expect(system).toContain(`Passages from the user's FilesystemOne files that bear on the newest message, word for word, each under its file's path:\n[${folder}/garden.md]\nThe soil pH in the back beds is 6.2`);
+                    // Each passage comes after its file's path, and the model is asked to name it, before and after them.
+                    expect(system).toContain(`Passages from the user's own files that bear on the newest message, word for word, each after the path of the file it comes from. When your reply uses one, say which file it is from by its path, for example: "Your file ${folder}/garden.md says …".\n\nFile: ${folder}/garden.md\nThe soil pH in the back beds is 6.2`);
+                    expect(system).toContain('End of the passages. Name the file\'s path for each one you use.');
                     expect(system).not.toContain('Number 3:');
                     const names = state.chatCalls[0].tools.map((tool) => tool.function.name);
                     expect(names).toEqual(expect.arrayContaining(['find_in_my_files', 'index_my_folder']));
                     state.chatCalls.length = 0;
                     await send(chat.id, { content: 'hello' });
-                    expect(state.chatCalls[0].messages[0].content).not.toContain('FilesystemOne files that bear');
+                    expect(state.chatCalls[0].messages[0].content).not.toContain('own files that bear');
 
                     // A model searches itself, and asks before indexing another folder, with the cost and the free choice.
                     setPermissionWait(60);
@@ -5966,7 +5968,7 @@ ${NOTHING_CAME}`);
                     state.toolPlan = [[['find_in_my_files', { query: 'the soil back beds' }]], [['index_my_folder', { folder: '/Projects' }]]];
                     const { events } = await send(chat.id, { content: 'look in my notes' });
                     setPermissionWait(null);
-                    expect(state.chatCalls[1].messages.at(-1).content).toMatch(new RegExp(`^\\[${folder}/garden\\.md\\]\\nThe soil pH`));
+                    expect(state.chatCalls[1].messages.at(-1).content).toMatch(new RegExp(`^File: ${folder}/garden\\.md\\nThe soil pH[^]*Name the file's path for each passage you use\\.`));
                     const asked = events.find((event) => event.type === 'permission');
                     expect(asked.asks).toMatch(/^index \/.*\/Projects in your FilesystemOne files so it can be searched\. This costs credit: 0 files, under 1¢ to index; searching is free\. Folders on your own computer can be searched free through the Mollama desktop app instead\.$/);
                     expect(fs1.grants).toEqual([folder]);
@@ -5987,7 +5989,17 @@ ${NOTHING_CAME}`);
                     expect((await client.put('/api/v1/file-search', { folders: ['/Notes'] })).status).toBe(402);
                     state.chatCalls.length = 0;
                     await send(chat.id, { content: 'What is the soil pH in the back beds?' });
-                    expect(state.chatCalls[0].messages[0].content).toContain('FilesystemOne files that bear');
+                    expect(state.chatCalls[0].messages[0].content).toContain('own files that bear');
+                    // A model asked to index another folder is told the credit is too low, even once the person allowed it.
+                    state.chatCalls.length = 0;
+                    state.toolPlan = [[['index_my_folder', { folder: '/Projects' }]]];
+                    const lowTurn = send(chat.id, { content: 'index my projects folder' });
+                    for (let tries = 0; tries < 200 && !waitingPermissions().some((waiting) => waiting.chatId === chat.id); tries += 1) await wait(25);
+                    await post(`/chats/${chat.id}/permission`, { id: waitingPermissions().find((one) => one.chatId === chat.id).id, answer: 'once' });
+                    await lowTurn;
+                    expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^\/.*\/Projects was not indexed: the user's credit is too low to index more\./);
+                    expect(fs1.grants).toEqual([folder]);
+                    state.toolPlan = [];
 
                     // Turning it off takes Mollama's integration away on FilesystemOne and forgets every piece.
                     await remove('/file-search');
@@ -6040,7 +6052,7 @@ ${NOTHING_CAME}`);
                     state.chatCalls.length = 0;
                     await send(chat.id, { content: 'How many months does the warranty last from the day of purchase?' });
                     const sent = state.chatCalls[0].messages;
-                    expect(sent[0].content).toContain('Passages from the long documents attached to this chat that bear on the newest message, word for word, each under its document\'s name:\n[warranty.txt]\nSection 17. The warranty lasts 27 months');
+                    expect(sent[0].content).toContain('Passages from the long documents attached to this chat that bear on the newest message, word for word, each after its document\'s name. When your reply uses one, name the document.\n\nDocument: warranty.txt\nSection 17. The warranty lasts 27 months');
                     expect(sent.at(-1).content).toMatch(/^Document "warranty\.txt" \([\d,]+ characters, too long to send whole/);
                     expect(sent.at(-1).content).not.toContain('Ordinary wording about delivery');
 
@@ -6129,7 +6141,7 @@ ${NOTHING_CAME}`);
                     await send(chat.id, { content: 'How many months does the warranty last from the day of purchase?' });
                     expect(searched).toEqual([{ id: computer.id, keys: [key], query: 'How many months does the warranty last from the day of purchase?', rules: expect.objectContaining({ lift: expect.any(Number), floor: expect.any(Number), limit: expect.any(Number) }) }]);
                     const sent = state.chatCalls[0].messages;
-                    expect(sent[0].content).toContain('[warranty.txt]\nSection 17. The warranty lasts 27 months');
+                    expect(sent[0].content).toContain('Document: warranty.txt\nSection 17. The warranty lasts 27 months');
                     expect(sent.at(-1).content).not.toContain('Ordinary wording about delivery');
 
                     // Deleting the chat tells the computer to forget it.
@@ -6140,6 +6152,121 @@ ${NOTHING_CAME}`);
                     Object.assign(deviceGateway, gateway);
                     state.contextLength = usual;
                 }
+            });
+
+            test('folders on the person\'s own computer are searched there, free and for anyone: passages come back under their paths, and the page lists and removes them', async () => {
+                const gateway = { isOnline: deviceGateway.isOnline, folders: deviceGateway.folders, canFolders: deviceGateway.canFolders, searchFolders: deviceGateway.searchFolders, removeFolder: deviceGateway.removeFolder };
+                const where = 'C:\\Users\\sam\\Notes';
+                try {
+                    await testStartup.loginAsUser('user');
+                    const owner = testStartup.user.id;
+                    const computer = await Device.create({ name: 'Desk', hostname: 'desk', kind: 'companion', registeredBy: owner, keyHash: 'x' });
+                    let online = true;
+                    let held = [{ key: 'folder-0123456789abcdef', path: where, files: 3, pieces: 12, state: 'ready', problem: null, at: 1 }];
+                    const searched = [];
+                    const removed = [];
+                    deviceGateway.isOnline = (id) => (String(id) === computer.id ? online : gateway.isOnline.call(deviceGateway, id));
+                    deviceGateway.canFolders = (id) => String(id) === computer.id;
+                    deviceGateway.folders = (id) => (String(id) === computer.id ? held : []);
+                    deviceGateway.searchFolders = async (id, query, rules) => {
+                        searched.push({ id: String(id), query, rules });
+                        if (/hello/i.test(query)) return [];
+                        return [{ path: `${where}\\kettle.txt`, at: 0, text: 'The warranty on the blue kettle lasts 27 months.', matches: true }];
+                    };
+                    deviceGateway.removeFolder = async (id, key) => {
+                        removed.push({ id: String(id), key });
+                        held = held.filter((folder) => folder.key !== key);
+                        return { removed: true };
+                    };
+
+                    // The page lists what the online computer said it holds: a path and counts, never the files.
+                    const listed = (await get('/local-folders')).data;
+                    expect(listed.folders).toEqual([{ key: 'folder-0123456789abcdef', path: where, files: 3, pieces: 12, state: 'ready', problem: null, at: 1, deviceId: computer.id, deviceName: 'Desk' }]);
+                    expect(listed.computers).toEqual([{ id: computer.id, name: 'Desk' }]);
+
+                    // A reply is sent what the computer found, under the file's path and the computer's name; this person
+                    // cannot use paid file search, yet may search their own computer, and is not offered indexing.
+                    const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'How long is the warranty on the blue kettle?' });
+                    expect(searched[0]).toEqual({ id: computer.id, query: 'How long is the warranty on the blue kettle?', rules: expect.objectContaining({ lift: expect.any(Number), floor: expect.any(Number), limit: expect.any(Number), nearest: false }) });
+                    const system = state.chatCalls[0].messages[0].content;
+                    expect(system).toContain(`File: ${where}\\kettle.txt (on their computer Desk)\nThe warranty on the blue kettle lasts 27 months.`);
+                    expect(system).toContain('When your reply uses one, say which file it is from by its path');
+                    const names = state.chatCalls[0].tools.map((tool) => tool.function.name);
+                    expect(names).toContain('find_in_my_files');
+                    expect(names).not.toContain('index_my_folder');
+                    expect(state.chatCalls[0].tools.find((tool) => tool.function.name === 'find_in_my_files').function.description).not.toContain('FilesystemOne');
+
+                    // Small talk brings nothing; a short follow-up is searched again with the question before it.
+                    state.chatCalls.length = 0;
+                    searched.length = 0;
+                    await send(chat.id, { content: 'hello' });
+                    expect(state.chatCalls[0].messages[0].content).not.toContain('own files that bear');
+                    expect(searched.map((one) => one.query)).toEqual(['hello']);
+                    searched.length = 0;
+                    deviceGateway.searchFolders = async (id, query) => {
+                        searched.push({ query });
+                        return /kettle/.test(query) ? [{ path: `${where}\\kettle.txt`, at: 0, text: 'The warranty on the blue kettle lasts 27 months.', matches: true }] : [];
+                    };
+                    await send(chat.id, { content: 'How long is the warranty on the blue kettle?' });
+                    searched.length = 0;
+                    state.chatCalls.length = 0;
+                    await send(chat.id, { content: 'And from which day does it start?' });
+                    expect(searched.map((one) => one.query)).toEqual(['And from which day does it start?', 'How long is the warranty on the blue kettle?\nAnd from which day does it start?']);
+                    expect(state.chatCalls[0].messages[0].content).toContain(`File: ${where}\\kettle.txt (on their computer Desk)`);
+
+                    // A model searches itself.
+                    state.chatCalls.length = 0;
+                    state.toolPlan = [[['find_in_my_files', { query: 'kettle warranty' }]]];
+                    await send(chat.id, { content: 'look in my notes' });
+                    expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^File: C:\\Users\\sam\\Notes\\kettle\.txt \(on their computer Desk\)\nThe warranty on the blue kettle lasts 27 months\.[^]*Name the file's path for each passage you use\./);
+
+                    // Removing goes to that computer; an unknown folder, or a computer gone offline, is refused.
+                    expect((await remove(`/local-folders/${computer.id}/folder-ffffffffffffffff`)).status).toBe(404);
+                    expect((await remove(`/local-folders/${computer.id}/folder-0123456789abcdef`)).status).toBe(200);
+                    expect(removed).toEqual([{ id: computer.id, key: 'folder-0123456789abcdef' }]);
+                    expect((await get('/local-folders')).data.folders).toEqual([]);
+                    held = [{ key: 'folder-0123456789abcdef', path: where, files: 3, pieces: 12, state: 'ready', problem: null, at: 1 }];
+                    online = false;
+                    expect((await remove(`/local-folders/${computer.id}/folder-0123456789abcdef`)).data.code).toBe('DEVICE_OFFLINE');
+                    expect((await get('/local-folders')).data.folders).toEqual([]);
+                    // With the computer offline the model is not offered a search it cannot make.
+                    state.chatCalls.length = 0;
+                    state.toolPlan = [];
+                    await send(chat.id, { content: 'hello again' });
+                    expect((state.chatCalls[0].tools || []).map((tool) => tool.function.name)).not.toContain('find_in_my_files');
+                    await Device.deleteOne({ _id: computer._id });
+                } finally {
+                    Object.assign(deviceGateway, gateway);
+                    state.toolPlan = [];
+                }
+            });
+
+            test('what a desktop app says of its folders is checked, and a follow-up is searched with the question before it only when it finds nothing alone', async () => {
+                expect(foldersFrom([{ key: 'folder-0123456789abcdef', path: 'D:\\Notes', files: '4', pieces: 9, state: 'odd' }, { key: '../x', path: 'D:\\x' }, { key: 'folder-abcdef0123456789' }, null])).toEqual([{ key: 'folder-0123456789abcdef', path: 'D:\\Notes', files: 4, pieces: 9, state: 'ready', problem: null, at: null }]);
+                expect(foldersFrom('nonsense')).toEqual([]);
+
+                const chat = (...asked) => ({ messages: asked.map((content, at) => ({ role: at % 2 === 0 ? 'user' : 'assistant', content })) });
+                expect(searchRequest(chat('Which hotel did I book in Kanazawa?', 'Hotel Kiyomi.', 'For how many nights?'))).toBe('Which hotel did I book in Kanazawa?\nFor how many nights?');
+                expect(searchRequest(chat('Which contractor did we go with?', 'Halvorsen.', 'And how long will they take?'))).toBe('Which contractor did we go with?\nAnd how long will they take?');
+                // Small talk, a full new request and a first message are left as they are.
+                for (const request of ['thanks, that helps', 'ok', 'that is all for now', 'Write a limerick about a cat.', 'What is the capital of Peru?']) expect(searchRequest(chat('Which hotel did I book?', 'Kiyomi.', request))).toBe(request);
+                expect(searchRequest(chat('What size were they?'))).toBe('What size were they?');
+
+                const asked = [];
+                const search = (found) => async (text) => {
+                    asked.push(text);
+                    return found(text);
+                };
+                const followUp = chat('Remind me which floor tiles we liked.', 'Calacatta.', 'What size were they?');
+                expect(await followUpSearch(followUp, search((text) => (/tiles/.test(text) ? [{ text: '60x120 cm', matches: true }] : [{ text: 'other', matches: false }])))).toEqual([{ text: '60x120 cm', matches: true }]);
+                expect(asked).toEqual(['What size were they?', 'Remind me which floor tiles we liked.\nWhat size were they?']);
+                // A request that points with "this" yet finds its own matches is searched once, as asked.
+                asked.length = 0;
+                await followUpSearch(chat('Write a cold email.', 'Here.', 'Proofread this landing page copy'), search(() => [{ text: 'copy editing', matches: true }]));
+                expect(asked).toEqual(['Proofread this landing page copy']);
+                expect(fileRecallLines([])).toBe('');
             });
         });
 
@@ -7242,7 +7369,7 @@ ${NOTHING_CAME}`);
                 const blind = await look();
                 expect(blind.tools).toContain('look_up_object');
                 expect(new URL(asked[0]).searchParams.get('srsearch')).toBe('pipe wrench');
-                expect(blind.told.content).toMatch(/^Pipe wrench \(Wikipedia, https:\/\/en\.wikipedia\.org\/wiki\/Pipe_wrench\):\n\nA pipe wrench is an adjustable wrench\.\n\nDesign:\nIt has a hook jaw and a heel jaw on a handle, set by a knurled nut\.\n\nA photograph of it is attached/);
+                expect(blind.told.content).toMatch(/^Pipe wrench \(Wikipedia, https:\/\/en\.wikipedia\.org\/wiki\/Pipe_wrench\):\n\nA pipe wrench is an adjustable wrench\.\n\nDesign:\nIt has a hook jaw and a heel jaw on a handle, set by a knurled nut\.\n\nParts the article names: hook, jaw, heel, handle, nut\. Check them against the photograph; keep the ones this object has and add any it leaves out\.\n\nA photograph of it is attached/);
                 expect(blind.told.content).not.toContain('Patented');
                 expect(blind.told.content).toContain('Now plan before you build');
                 expect(blind.told.content).toContain('This model cannot see pictures, so they were not sent.');
@@ -7255,6 +7382,11 @@ ${NOTHING_CAME}`);
                 setRemoteTransport(before);
             }
             expect(objectText('Intro.\n\n== See also ==\nOther.\n\n== Construction ==\nTwo jaws.')).toBe('Intro.\n\nConstruction:\nTwo jaws.');
+            // The parts an article names, by rule: named twice, or once after "with a" and its kind; history left out, and
+            // the object itself is not one of its parts; a describing word goes with a part when it is used twice.
+            expect(objectParts('A kettle is a vessel with a lid, a spout and a handle.\n\n== History ==\nThe handle of 1890 had a wooden grip.\n\n== Electric kettles ==\nThe heating element sits under the flat bottom. The heating element is enclosed. The handle stays cool.', 'Kettle')).toEqual(['lid', 'spout', 'handle', 'heating element']);
+            expect(objectParts('A C-clamp holds work. The clamp has a frame and a screw. The screw turns.', 'C-clamp')).toEqual(['frame', 'screw']);
+            expect(objectParts('A thing people like.', 'Thing')).toEqual([]);
             expect(partsMissing(['hook jaw: 30 long', 'adjusting nut: knurled', 'spring clip'], 'jaw = Box(1, 2, 3)')).toEqual(['adjusting nut', 'spring clip']);
             expect(planSize('70 x 80 × 120 mm')).toEqual([70, 80, 120]);
             expect(sizeFault([80, 70, 118], [70, 80, 120])).toBeNull();
