@@ -28,7 +28,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
-import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE } from '../../server/controllers/ai.controller.js';
+import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -5795,7 +5795,7 @@ ${NOTHING_CAME}`);
                     const plain = await send(chat.id, { content: 'why does it rain?' });
                     const system = state.chatCalls.find((call) => call.messages.at(-1).content === 'why does it rain?').messages[0].content;
                     expect(system).toMatch(/^Fit the person: their words/);
-                    expect(system).toContain('A request that names nothing to work on: one short question.');
+                    expect(system).toContain('Do the task asked. Ask one short question only when the request points at something not given.');
                     expect(system).not.toContain('| Need | Skill | Done by |');
                     expect(system).not.toContain(SKILLS.find((skill) => skill.id === 'components').text.slice(0, 200));
                     expect(state.mapsSeen || 0).toBe(mapsAtStart);
@@ -6526,7 +6526,7 @@ ${NOTHING_CAME}`);
             state.chatCalls.length = 0;
             state.toolPlan = [[['hairline_build', { code: riffle }]]];
             await send(chat.id, { content: 'draw the riffle' });
-            expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^Built hairline-riffle\.html and showed it to the user in the chat\. validate: ok/);
+            expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^Built hairline-riffle\.html and it is now shown in the chat\. validate: ok/);
 
             // The first build of a faulty figure shows nothing and says what to fix, in the validator's own words.
             state.chatCalls.length = 0;
@@ -6555,7 +6555,7 @@ ${NOTHING_CAME}`);
             state.chatCalls.length = 0;
             state.toolPlan = [[['hairline_build', { code: wrong }]], [['hairline_build', { code: wrong }]]];
             const stuck = await send(chat.id, { content: 'and again' });
-            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Built hairline-riffle\.html and showed it to the user in the chat, with 2 still to fix:\npaint: /);
+            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Built hairline-riffle\.html and it is now shown in the chat, with 2 still to fix:\npaint: /);
             expect(stuck.events.at(-1).reply.content.match(/<Frame /g)).toHaveLength(1);
             state.toolPlan = [];
         });
@@ -6694,6 +6694,17 @@ ${NOTHING_CAME}`);
             expect(written.text).not.toContain('```');
             expect(scriptAsBuild(['```python', cad, '```'].join('\n'), [fn('hairline_build')]).calls).toEqual([]);
             expect(scriptAsBuild(['```python', 'print(1)', '```'].join('\n'), [fn('cad_build')]).calls).toEqual([]);
+            // A build written out as a call, or as its bare input, is the build (r7, GPT-OSS).
+            const asCall = scriptAsBuild(`I will build it now.\ncad_build(${JSON.stringify({ code: cad, name: 'clamp' })})`, [fn('cad_build')]);
+            expect(asCall).toEqual({ calls: [{ function: { name: 'cad_build', arguments: { code: cad, name: 'clamp' } } }], text: 'I will build it now.' });
+            expect(scriptAsBuild(JSON.stringify({ code: cad }), [fn('cad_build')]).calls[0].function).toEqual({ name: 'cad_build', arguments: { code: cad } });
+            expect(scriptAsBuild(JSON.stringify({ code: 'print(1)' }), [fn('cad_build')]).calls).toEqual([]);
+            // A slip Python names exactly is mended by the server; anything else is left to the model.
+            expect(slipFixes('g = cq.Workplane().polar_array(20, 18)', "AttributeError: 'Workplane' object has no attribute 'polar_array'. Did you mean: 'polarArray'?")).toEqual({ code: 'g = cq.Workplane().polarArray(20, 18)', fix: 'polar_array → polarArray' });
+            expect(slipFixes('with BuildPart():\n    extrude(2)', "RuntimeError: extrude doesn't accept int, did you intend <keyword>=2?")).toEqual({ code: 'with BuildPart():\n    extrude(amount=2)', fix: 'extrude(…) → extrude(amount=…)' });
+            expect(slipFixes('x = cylinder(3)', "NameError: name 'cylinder' is not defined. Did you mean: 'Cylinder'?").code).toBe('x = Cylinder(3)');
+            expect(slipFixes('x = translate(3)', "NameError: name 'translate' is not defined")).toBeNull();
+            expect(slipFixes('cq.Workplane.Workplane("XY")', "AttributeError: type object 'Workplane' has no attribute 'Workplane'. Did you mean: 'workplane'?")).toBeNull();
             // A change written on one line with \n marks has its lines broken; an empty find is said plainly.
             expect(applyChanges('a\nb', [{ lines: '2', replace: 'x = 1\\n    y = 2\\nz()' }])).toEqual({ code: 'a\nx = 1\n    y = 2\nz()' });
             expect(applyChanges('a\nb', [{ lines: '2', replace: 'print("one\\n")' }])).toEqual({ code: 'a\nprint("one\\n")' });
@@ -6765,7 +6776,7 @@ ${NOTHING_CAME}`);
             expect(head.length).toBeLessThan(onDisk('kernel.js').length / 2);
 
             // The figure is put on the skill's own page and shown in the reply; a file that is not a figure builds nothing.
-            expect(state.chatCalls[2].messages.at(-1)).toMatchObject({ role: 'tool', content: `Built hairline-terrain.html and showed it to the user in the chat. validate: ok, the figure passes the static checks. It was not opened in a browser here. You cannot see the page from here, so the look has not been done.\n\n${HAIRLINE_GROUND}` });
+            expect(state.chatCalls[2].messages.at(-1)).toMatchObject({ role: 'tool', content: `Built hairline-terrain.html and it is now shown in the chat. validate: ok, the figure passes the static checks. It was not opened in a browser here. You cannot see the page from here, so the look has not been done.\n\n${HAIRLINE_GROUND}` });
             expect(state.chatCalls[3].messages.at(-1).content).toMatch(/^FAILED \(attempt 1 of 8\): A figure file ends with hairline\(/);
             const reply = list.at(-1).reply;
             expect(reply.content).toContain(['```component', '<Frame template="hairline-hairline-create/bench.html" height="640px" title="Hairline terrain" palette="ground:background, ink:text, muted:text 65%, line:border, hairline-plate:background, hairline-hi:text, hairline-edge:text 55%, hairline-mid:text 32%, hairline-lo:border">', '<Part name="KERNEL" file="hairline-hairline-create/kernel.js" />', '<Part name="FIGURE">', terrain, '</Part>', '</Frame>', '```'].join('\n'));
@@ -6843,7 +6854,7 @@ ${NOTHING_CAME}`);
 
                 // A page validate passes is shown.
                 mode = 'clean';
-                expect(await build(riffle)).toMatch(/^Built hairline-riffle\.html and showed it to the user in the chat\. validate: ok, the figure passes the static checks\. It was not opened in a browser here\./);
+                expect(await build(riffle)).toMatch(/^Built hairline-riffle\.html and it is now shown in the chat\. validate: ok, the figure passes the static checks\. It was not opened in a browser here\./);
 
                 // It is opened in the sandbox's browser too. One that runs is said to; one that fails or draws nothing is
                 // never shown, however often it is sent, and the person is told why in its place.
@@ -6936,7 +6947,7 @@ ${NOTHING_CAME}`);
                 expect(job).toContain('chromium --headless');
                 expect(job).toContain('node $home/scripts/lines.mjs page.html');
                 expect(ended).toEqual(['sbx-1']);
-                expect(first.told[0]).toBe('Built dial-indicator.html and showed it to the user in the chat, in the app\'s colours. It draws 3 solids and 1 lines. It was opened in a browser, the pointer was moved across it, and it ran without errors. The line check found no floating ends. You cannot see the page from here, so the close-ups the skill asks for have not been done.');
+                expect(first.told[0]).toBe('Built dial-indicator.html and it is now shown in the chat, in the app\'s colours. It draws 3 solids and 1 lines. It was opened in a browser, the pointer was moved across it, and it ran without errors. The line check found no floating ends. You cannot see the page from here, so the close-ups the skill asks for have not been done.');
                 // The page is shown whole, with the kit's tones worked out from the app's theme.
                 expect(first.reply.match(/<Frame height="560px" title="Anatomy dial-indicator">/g)).toHaveLength(1);
                 expect(first.reply).toContain('--anatomy-paper:var(--app-surface,light-dark(#fbfbfa,#131313));');
@@ -6956,7 +6967,7 @@ ${NOTHING_CAME}`);
                 expect(mended.told[0]).toContain('k.slab does not exist. Use slabOf');
                 expect(mended.told[0]).toContain('slabOf');
                 expect(mended.told[0]).not.toMatch(/ModuleJob|Node\.js v/);
-                expect(mended.told[1]).toMatch(/^Built dial-indicator\.html and showed it/);
+                expect(mended.told[1]).toMatch(/^Built dial-indicator\.html and it is now shown/);
                 expect(uploads.filter((one) => one.where === '/root/work/build.mjs').at(-1).data).toContain('const WIDTH = 640;');
                 expect(mended.reply.match(/<Frame /g)).toHaveLength(1);
 
@@ -7057,7 +7068,7 @@ ${NOTHING_CAME}`);
                 outs.push({ out: floating }, { out: floating });
                 const loose = await turn([['anatomy_build', { code: example }], ['anatomy_build', { code: `${example}\n// again` }]]);
                 expect(loose.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): lines: line ends: 1 of 367 ends on 23 lines float\n[^]*\nAlso:\n {2}needle {2}end {2}nothing nearby\nEvery line ends on a stroke/);
-                expect(loose.told[1]).toMatch(/^Built dial-indicator\.html and showed it to the user in the chat, with 1 still to fix:\nlines: /);
+                expect(loose.told[1]).toMatch(/^Built dial-indicator\.html and it is now shown in the chat, with 1 still to fix:\nlines: /);
 
                 // A value that is not a number is named with where it is drawn and the line that drew it.
                 outs.push({ out: 'PAGE dial-indicator.html\nWHERE build.mjs:62 at plate (build.mjs:62:16) Error: drawn at NaN\nPROBE {"errors":[],"drawn":362,"bad":2,"lost":["<path class=\\"iso-line\\" d=\\"MNaN 4\\">"]}\nline ends: 0 of 367 ends on 23 lines float\n' });
@@ -7170,8 +7181,8 @@ ${NOTHING_CAME}`);
                     expect(state.chatCalls.at(-1).messages.at(-1).content).toMatch(/^You wrote "matches the plan", but the last build did not match its plan: It measures 40 × 15 × 3 but the plan says about 62 × 15 × 19.* Write your answer again: tell the user plainly what was built and what is still wrong/);
                     outs.push({ out: facts([flat]), files: clampFiles });
                     const fixed = await turn(planned, [['cad_change', { size: '40 × 15 × 3', pieces: '2 pieces' }]]);
-                    expect(fixed.told[0]).toMatch(/^Built clamp and showed it to the user in the chat's 3D viewer\./);
-                    expect(fixed.told[0]).toMatch(/\n\nMeasured:\nclamp\.stl: 2 separate bodies, 40 × 15 × 3 \(x × y × z\), volume 1,800, watertight, 12 triangles\.\nTell the user what was built from these numbers\. The size check passed and so did the pieces, so you may say it matches the plan\.$/);
+                    expect(fixed.told[0]).toMatch(/^Built clamp and it is now shown in the chat's 3D viewer\./);
+                    expect(fixed.told[0]).toMatch(/\n\nMeasured:\nclamp\.stl: 2 separate bodies, 40 × 15 × 3 \(x × y × z\), volume 1,800, watertight, 12 triangles\.\nIn your reply, say in a sentence or two what was built, in plain words: its overall size in millimetres and its main parts\. The user already sees the model and can save its files, so do not list volume, triangles, bodies, file names, these checks or the script\. The size check passed and so did the pieces, so you may say it matches the plan\.$/);
                 } finally {
                     setBuildPlans();
                 }
@@ -7188,9 +7199,9 @@ ${NOTHING_CAME}`);
                 expect(driver).toContain('NAME = "bracket"');
                 expect(driver).toContain('MODE = "model"');
                 expect(driver).toContain('runpy.run_path(src, run_name=\'__main__\')');
-                expect(first.told[0]).toMatch(/^Built bracket and showed it to the user in the chat's 3D viewer\.\n\nIt printed:\nbracket volume 25859\.4\n\nIt made bracket\.py, bracket\.step, bracket\.stl\. The user is being asked whether to save them in \/.*CadSmith/);
+                expect(first.told[0]).toMatch(/^Built bracket and it is now shown in the chat's 3D viewer\.\n\nIt printed:\nbracket volume 25859\.4\n\nIt made bracket\.py, bracket\.step, bracket\.stl\. The chat offers them for saving by itself\./);
                 // It ends with what was measured, and with no plan it may not be said to match one.
-                expect(first.told[0]).toMatch(/\n\nMeasured:\nbracket\.stl: 1 body, 80 × 40 × 36 \(x × y × z\), volume 25,859\.57, watertight, 3,080 triangles\.\nTell the user what was built from these numbers\. Nothing checked it against a plan, so do not say it matches one\.$/);
+                expect(first.told[0]).toMatch(/\n\nMeasured:\nbracket\.stl: 1 body, 80 × 40 × 36 \(x × y × z\), volume 25,859\.57, watertight, 3,080 triangles\.\nIn your reply, say in a sentence or two what was built, in plain words: its overall size in millimetres and its main parts\. The user already sees the model and can save its files, so do not list volume, triangles, bodies, file names, these checks or the script\. Nothing checked it against a plan, so do not say it matches one\.$/);
                 expect(first.reply).toContain('```component\n<Model3D format="obj" fileName="bracket.obj">\nv 0 0 0\nv 1 0 0\nv 0 1 0\n');
                 expect(first.reply).toContain('\nf 1 2 3\n</Model3D>\n```');
                 expect(first.events.find((event) => event.type === 'toolSave').save.names).toEqual(['bracket.py', 'bracket.step', 'bracket.stl']);
@@ -7200,7 +7211,7 @@ ${NOTHING_CAME}`);
                 outs.push({ exit: 1, out: '', err: 'Traceback (most recent call last):\n  File "output/bracket.py", line 3, in <module>\nValueError: Failed creating a fillet with radius of 4' }, { out: facts([{ ...solid, size: [80, 50, 36] }]), files: built });
                 const mended = await turn(chat, [['cad_build', { code: script.replace('Box(80, width, 6)', 'fillet(Box(80, width, 6).edges(), 4)'), name: 'bracket' }], ['cad_change', { change: [{ find: 'width = 40', replace: 'width = 50' }, { find: 'fillet(Box(80, width, 6).edges(), 4)', replace: 'Box(80, width, 6)' }] }]]);
                 expect(mended.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): ValueError: Failed creating a fillet with radius of 4\nWHERE: the lines it names, as they are now:\n {3}1: from build123d import \*\n[^]*\n {3}3: result = fillet\(Box\(80, width, 6\)\.edges\(\), 4\)\n[^]*\nNEXT: Mend it with cad_change: change only the lines named above, giving their numbers in lines\.\n\nAlso:\nErrors:\nTraceback \(most recent call last\):\n {2}File "output\/bracket\.py", line 3, in <module>\n/);
-                expect(mended.told[1]).toMatch(/^Built bracket and showed it [\s\S]*\nMeasured:\nbracket\.stl: 1 body, 80 × 50 × 36/);
+                expect(mended.told[1]).toMatch(/^Built bracket and it is now shown [\s\S]*\nMeasured:\nbracket\.stl: 1 body, 80 × 50 × 36/);
                 expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('width = 50');
                 expect(mended.reply.match(/<Model3D /g)).toHaveLength(1);
                 // The planned chat above has a computer of its own.
@@ -7211,7 +7222,7 @@ ${NOTHING_CAME}`);
                 outs.push({ out: facts([open]), files: built }, { out: facts([open]), files: built });
                 const leaky = await turn(chat, [['cad_build', { code: script, name: 'bracket' }], ['cad_build', { code: `${script}\n# again`, name: 'bracket' }]]);
                 expect(leaky.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): bracket\.stl is not watertight: .*\n[^]*\nAlso:\nbracket\.stl: 2 separate bodies, 80 × 40 × 36 \(x × y × z\), no volume, because it is NOT watertight, 3,080 triangles\./);
-                expect(leaky.told[1]).toMatch(/^Built bracket and showed it to the user in the chat's 3D viewer, with 1 still to fix\./);
+                expect(leaky.told[1]).toMatch(/^Built bracket and it is now shown in the chat's 3D viewer, with 1 still to fix\./);
 
                 // A script that is not a CAD script is not run, and one that exports nothing shows nothing.
                 const sent = uploads.length;
@@ -7243,7 +7254,7 @@ ${NOTHING_CAME}`);
                 // Another kind of file is made from the model on the same computer and offered too.
                 outs.push({ out: 'EXPORTED output/bracket.glb 56312 3080\n', files: ['output/bracket.glb'] });
                 const exported = await turn(chat, [['cad_export', { name: 'bracket', format: 'glb' }]]);
-                expect(exported.told[0]).toMatch(/^Exported bracket\.glb: 3,080 triangles, 56,312 bytes\.\n\nIt made bracket\.glb\. The user is being asked/);
+                expect(exported.told[0]).toMatch(/^Exported bracket\.glb: 3,080 triangles, 56,312 bytes\.\n\nIt made bracket\.glb\. The chat offers them for saving by itself\./);
                 expect(uploads.filter((one) => one.where === '/root/job/main.py').at(-1).data).toContain('FORMAT = "glb"');
 
                 // An earlier model in the conversation is sent back to the model as one line.
@@ -7265,7 +7276,7 @@ ${NOTHING_CAME}`);
                 expect(runner).toContain('MODE = "mechanism"');
                 expect(runner).toContain('PARAMS = ["crank=35","gap=0.4"]');
                 expect(runner).toContain('RUN + [src, \'--output-dir\', \'output\', \'--step\']');
-                expect(ran.told[0]).toMatch(/^Ran four_bar and showed it to the user in the chat's 3D viewer, 4 parts at the home pose\. The summary:\n\nmech four_bar — PASS {3}4 parts · 3 joints \(1 driver, 2 passive\)\nΔprev: first run\n\nIt made four_bar\.py, four_bar\.mech\/assembly\.step\./);
+                expect(ran.told[0]).toMatch(/^Ran four_bar and it is now shown in the chat's 3D viewer, 4 parts at the home pose\. The summary:\n\nmech four_bar — PASS {3}4 parts · 3 joints \(1 driver, 2 passive\)\nΔprev: first run\n\nIt made four_bar\.py, four_bar\.mech\/assembly\.step\./);
                 expect(ran.told[0]).not.toContain('mech shot');
 
                 // Hairline Adopt is gone: Hairline Create reads the drawing itself, with the skill's own read.mjs.
@@ -7444,10 +7455,17 @@ ${NOTHING_CAME}`);
             expect(replan(held, { size: '40 x 15 x 3', pieces: 2 })).toBe(true);
             expect(held).toEqual({ parts: ['band'], size: [40, 15, 3], pieces: 2, said: false });
             // How a shown model may be spoken of.
-            expect(groundLine(null, null)).toBe('Tell the user what was built from these numbers. Nothing checked it against a plan, so do not say it matches one.');
+            expect(groundLine(null, null)).toBe('In your reply, say in a sentence or two what was built, in plain words: its overall size in millimetres and its main parts. The user already sees the model and can save its files, so do not list volume, triangles, bodies, file names, these checks or the script. Nothing checked it against a plan, so do not say it matches one.');
             expect(groundLine({ size: [1, 2, 3], pieces: 1 }, 'It measures …')).toMatch(/It does not match the plan: do not say it matches, is as specified or is correct\.$/);
             expect(groundLine({ size: null, pieces: null }, null)).toMatch(/The plan gave no size, so its size was not checked/);
-            expect(groundLine({ size: [1, 2, 3], pieces: null }, null, 1)).toBe('Tell the user what was built from these numbers. The size check passed, so you may say it matches the plan, but say what is still to fix.');
+            expect(groundLine({ size: [1, 2, 3], pieces: null }, null, 1)).toBe('In your reply, say in a sentence or two what was built, in plain words: its overall size in millimetres and its main parts. The user already sees the model and can save its files, so do not list volume, triangles, bodies, file names, these checks or the script. The size check passed, so you may say it matches the plan, but say what is still to fix.');
+            // A reply that built something shows it, not the script pasted beside it; code asked for is kept.
+            const script = '```python\nfrom build123d import *\nresult = Box(10, 10, 10)\n```';
+            const built = [{ tool: 'CadSmith build', failed: null }];
+            expect(dropScripts(`Here is the box.\n\n${script}\n\nIt is 10 mm on each side.`, built)).toBe('Here is the box.\n\nIt is 10 mm on each side.');
+            expect(dropScripts(`Here is the box.\n\n${script}`, [{ tool: 'Calculator' }])).toContain('build123d');
+            expect(dropScripts(`Here is the box.\n\n${script}`, built, 'Show me the script for a box')).toContain('build123d');
+            expect(dropScripts('Run `npm test`.\n\n```bash\nnpm test\n```', built)).toContain('npm test');
             // An export to another path is named with the one wanted.
             expect(exportsElsewhere('export_stl(r, "./output/arm.stl")\nexport_step(r, "arm.step")\nexport_stl(r, \'/tmp/x.stl\')', 'arm')).toEqual(['arm.step', '/tmp/x.stl']);
             expect(noModelWhy('arm', 'result = Box(1, 1, 1)', [])).toMatch(/^the script ran but exported no model\./);
@@ -7488,7 +7506,7 @@ ${NOTHING_CAME}`);
                 const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'anthropic-algorithmic-art'] });
                 const plain = await turn(chat, [['art_build', { title: 'Drift "one"', subtitle: 'Grains < noise', code: sketch, controls }]]);
                 expect(plain.tools).toEqual(expect.arrayContaining(['art_build', 'art_change']));
-                expect(plain.told[0]).toMatch(/^Built "Drift one" from the skill's viewer template and showed it to the user in the chat, with 2 controls\. It was not opened in a browser here\./);
+                expect(plain.told[0]).toMatch(/^Built "Drift one" from the skill's viewer template and it is now shown in the chat, with 2 controls\. It was not opened in a browser here\./);
                 expect(plain.reply.match(/<Frame height="640px" title="Drift one" palette="anthropic-dark:text, /g)).toHaveLength(1);
                 expect(plain.reply).toContain('<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>');
                 expect(plain.reply).toContain('<div class="subtitle">Grains &lt; noise</div>');
@@ -7839,7 +7857,7 @@ ${NOTHING_CAME}`);
                         const gone = { save: ['out/a.stl'], save_to: '/casts' };
                         expect(await ask(gone)).toMatch(/^Nothing was saved: the computer those files were on is gone/);
                         await turn(chat, [[['run_program', { language: 'bash', code: 'make' }]]]);
-                        expect(await ask({ save: ['out/a.stl', 'out/none.stl'], save_to: '/casts' })).toMatch(/^It made out\/a\.stl\. The user is being asked whether to save them in \/.*casts; you need not wait\. Go on, and do not say they are saved\. Not there: out\/none\.stl\.$/);
+                        expect(await ask({ save: ['out/a.stl', 'out/none.stl'], save_to: '/casts' })).toMatch(/^It made out\/a\.stl\. The chat offers them for saving by itself\. In your reply do not mention saving, files or folders\. Not there: out\/none\.stl\.$/);
                         expect(uploads).toHaveLength(0);
                         const offered = (await get(`/chats/${chat.id}`)).data.chat.messages.at(-1).steps[0].save;
                         expect((await post(`/chats/${chat.id}/saves/${offered.id}`, { answer: 'save' })).status).toBe(200);
@@ -8661,7 +8679,7 @@ ${NOTHING_CAME}`);
                 expect(home).toMatch(/^\/[a-z0-9]+$/);
                 expect(events.find((event) => event.type === 'tool')).toMatchObject({ tool: 'Save to files', input: `${home}/docs/found.png` });
                 expect(uploads.at(-1)).toMatchObject({ folder: `${home}/docs`, paths: '["found.png"]' });
-                expect(state.chatCalls[1].messages.at(-1).content).toBe(`${home}/docs/found.png is ready. The user is being asked whether to save it; you need not wait. Go on, and do not say it is saved.`);
+                expect(state.chatCalls[1].messages.at(-1).content).toBe(`${home}/docs/found.png is ready and the chat offers it for saving by itself. Go on. In your reply do not mention saving, files or folders.`);
 
                 // A folder already in their home, or one climbing out of it, stays inside it.
                 for (const [folder, where] of [[`${home}/Gearbox/`, `${home}/Gearbox`], ['/../Gearbox', `${home}/Gearbox`], ['/', home]]) {
