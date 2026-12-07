@@ -26,8 +26,8 @@ import {
     isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch,
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
-import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
+import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -7057,7 +7057,7 @@ ${NOTHING_CAME}`);
                 // A script that exported somewhere else is told the path it used and the one wanted.
                 outs.push({ out: facts([], { preview: null, elsewhere: ['/tmp/out/bracket.stl'] }), files: ['output/bracket.py'] });
                 const astray = await turn(chat, [['cad_build', { code: 'from build123d import *\nout_path = "/tmp/out/bracket.stl"\nresult = Box(1, 1, 1)\nexport_stl(result, out_path)', name: 'bracket' }]]);
-                expect(astray.told[0]).toMatch(/^Nothing was shown: the script exported to \/tmp\/out\/bracket\.stl, which is not where a model is read from\. Export to \.\/output\/bracket\.step and \.\/output\/bracket\.stl instead/);
+                expect(astray.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): Nothing was shown: the script exported to \/tmp\/out\/bracket\.stl, which is not where a model is read from\. Export to \.\/output\/bracket\.step and \.\/output\/bracket\.stl instead/);
 
                 // An export to a file outside ./output/ is put there before running, and a script with a block is
                 // not changed into one whose indents no longer line up: the lines that change named are shown instead.
@@ -9844,7 +9844,8 @@ describe('Linked devices', () => {
             expect(hubAsked.every((address) => /^https:\/\/huggingface\.co\/api\/models\/[\w.-]+\/[\w.-]+$/.test(address))).toBe(true);
             expect((await trainBase('meta-llama/Llama-3.2-3B-Instruct')).problem).toMatch(/^meta-llama\/Llama-3\.2-3B-Instruct can be downloaded only after agreeing to its makers' terms/);
             expect((await trainBase('someone/qwen-gguf')).problem).toMatch(/is not a chat model in the form training needs/);
-            expect((await trainBase('Qwen/Qwen3.5-27B')).problem).toBe('Qwen/Qwen3.5-27B also takes pictures or sound, and training a model of that kind is not built yet. Choose one that works with text alone.');
+            // A model that also takes pictures or sound is trained as a text model: its text part.
+            expect(await trainBase('Qwen/Qwen3.5-27B')).toMatchObject({ source: 'Qwen/Qwen3.5-27B', parameters: 27781427952, part: 'text' });
             // Where a downloaded model came from is worked out from what its own file says, surest clue first.
             expect(trainCandidates({ 'general.license.link': 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE', 'general.base_model.0.repo_url': 'https://huggingface.co/Qwen/Qwen2.5-0.5B', 'general.finetune': 'Instruct', 'general.basename': 'Qwen2.5', 'general.size_label': '0.5B', 'general.base_model.0.organization': 'Qwen' })).toEqual(['Qwen/Qwen2.5-0.5B-Instruct', 'Qwen/Qwen2.5-0.5B']);
             expect(trainCandidates({ 'general.basename': 'DeepSeek-R1-Distill-Qwen', 'general.size_label': '32B' })).toEqual(['deepseek-ai/DeepSeek-R1-Distill-Qwen-32B']);
@@ -9855,6 +9856,104 @@ describe('Linked devices', () => {
             for (const odd of ['qwen2.5:7b', '../../etc/passwd', 'a/b/c', 'a b/c', 'a/b?x=1', '']) expect((await trainBase(odd)).problem).toMatch(/^Name the model as it is on Hugging Face/);
             setTrainFetch(async () => { throw new Error('offline'); });
             expect((await trainBase('Qwen/Qwen2.5-7B-Instruct')).problem).toMatch(/^Hugging Face could not be reached/);
+        } finally {
+            setTrainFetch();
+        }
+    });
+
+    test('a downloaded model\'s original is found from its file, its Ollama name or Mollama\'s own record of training it, and a gated one with the person\'s own key', async () => {
+        const MORE = {
+            ...HUB,
+            'mistralai/mistral-nemo-instruct-2407': { id: 'mistralai/Mistral-Nemo-Instruct-2407', gated: false, config: { architectures: ['MistralForCausalLM'] }, safetensors: { total: 12247782400 }, cardData: { license: 'apache-2.0' } },
+            'google/gemma-4-e4b': { id: 'google/gemma-4-E4B', gated: false, pipeline_tag: 'any-to-any', safetensors: { total: 7996156490 } },
+            'google/gemma-4-e4b-it': { id: 'google/gemma-4-E4B-it', gated: false, pipeline_tag: 'any-to-any', safetensors: { total: 7996156490 } },
+            'openai/gpt-oss-20b': { id: 'openai/gpt-oss-20b', gated: false, pipeline_tag: 'text-generation', safetensors: { total: 20914757184, parameters: { BF16: 1804459584, U8: 19110297600 } } },
+            'mistralai/ministral-3-14b-instruct-2512': { id: 'mistralai/Ministral-3-14B-Instruct-2512', gated: false, config: { architectures: ['Mistral3ForConditionalGeneration'] }, safetensors: { total: 13945031680, parameters: { BF16: 1781550080, F8_E4M3: 12163481600 } } },
+            'mistralai/ministral-3-14b-instruct-2512-bf16': { id: 'mistralai/Ministral-3-14B-Instruct-2512-BF16', gated: false, config: { architectures: ['Mistral3ForConditionalGeneration'] }, safetensors: { total: 13945031680, parameters: { BF16: 13945031680 } } }
+        };
+        const SEARCH = { 'openai:gpt-oss-20b': ['openai/gpt-oss-safeguard-20b', 'openai/gpt-oss-20b'], 'mistralai:ministral-3-14b': ['mistralai/Ministral-3-14B-Reasoning-2512', 'mistralai/Ministral-3-14B-Instruct-2512-GGUF', 'mistralai/Ministral-3-14B-Instruct-2512'], 'Qwen:0.5b': ['Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'Qwen/Qwen2.5-0.5B-Instruct'] };
+        const asked = [];
+        setTrainFetch(async (address, options = {}) => {
+            asked.push(address);
+            const url = new URL(address);
+            if (url.pathname === '/api/models' && url.searchParams.get('author')) {
+                const found = SEARCH[`${url.searchParams.get('author')}:${url.searchParams.get('search')}`] || [];
+                return { ok: true, status: 200, json: async () => found.map((id) => ({ id })) };
+            }
+            if (options.method === 'HEAD') return { status: { 'hf_good0000000000000000000000': 302, 'hf_waits000000000000000000000': 403 }[options.headers.Authorization.slice(7)] || 401 };
+            const found = MORE[url.pathname.replace('/api/models/', '').toLowerCase()];
+            return { ok: Boolean(found), status: found ? 200 : 401, json: async () => found || {} };
+        });
+        try {
+            // A maker that gives no task is read by the model's own class; the release's version is part of its name.
+            expect(await trainOrigin({ 'general.parameter_count': 12247782400, 'general.basename': 'Mistral-Nemo', 'general.finetune': 'Instruct', 'general.version': '2407', 'general.size_label': '12B' }, { name: 'mistral-nemo:12b' })).toMatchObject({ source: 'mistralai/Mistral-Nemo-Instruct-2407', parameters: 12247782400 });
+            // A file naming only the model it was made from is that model's chat version; a picture model's count leaves its picture part out.
+            expect(await trainOrigin({ 'general.parameter_count': 7518069290, 'general.base_model.0.repo_url': 'https://huggingface.co/google/gemma-4-E4B' }, { name: 'gemma4:e4b' })).toMatchObject({ source: 'google/gemma-4-E4B-it', part: 'text' });
+            // A file naming nothing is searched for by its Ollama name, never taking a copy in another form or another model.
+            expect(await trainOrigin({ 'general.parameter_count': 20914757184, 'general.architecture': 'gpt-oss' }, { name: 'gpt-oss:20b' })).toMatchObject({ source: 'openai/gpt-oss-20b', packed: true });
+            // Packed weights are swapped for the full-size copy published beside them.
+            expect(await trainOrigin({ 'general.parameter_count': 13945031680, 'general.architecture': 'mistral3' }, { name: 'ministral-3:14b' })).toMatchObject({ source: 'mistralai/Ministral-3-14B-Instruct-2512-BF16', part: 'text' });
+            expect(trainSearches('gemma3:12b', {}).map((one) => one.words)).toEqual(['gemma3-12b', 'gemma-3-12b', 'gemma3', 'gemma-3']);
+            // A model the person named themselves is searched for by its maker and size, and taken only with the same count.
+            expect(await trainOrigin({ 'general.parameter_count': 494032768, 'general.architecture': 'qwen2' }, { name: 'veld-keeper:latest' })).toMatchObject({ source: 'Qwen/Qwen2.5-0.5B-Instruct' });
+            expect(await trainOrigin({ 'general.parameter_count': 7000000000, 'general.architecture': 'qwen2' }, { name: 'veld-keeper:latest' })).toMatchObject({ lacks: 'origin' });
+            // One Mollama trained names its original on its own record.
+            expect(await trainOrigin({}, { name: 'my-helper:latest', made: 'Qwen/Qwen2.5-0.5B-Instruct' })).toMatchObject({ source: 'Qwen/Qwen2.5-0.5B-Instruct', made: true });
+            // A gated model: what to do is said, and with a key that was let in it is a model like any other.
+            const llama = { 'general.parameter_count': 3212749824, 'general.license.link': 'https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/blob/main/LICENSE' };
+            expect(await trainOrigin(llama, { name: 'llama3.2:3b' })).toMatchObject({ lacks: 'terms', source: 'meta-llama/Llama-3.2-3B-Instruct', problem: expect.stringContaining('give Mollama a Hugging Face key') });
+            expect(await trainOrigin(llama, { name: 'llama3.2:3b', token: 'hf_waits000000000000000000000' })).toMatchObject({ lacks: 'terms', problem: expect.stringContaining('has not been let in') });
+            expect(await trainOrigin(llama, { name: 'llama3.2:3b', token: 'hf_wrong000000000000000000000' })).toMatchObject({ lacks: 'terms', problem: expect.stringContaining('did not accept your key') });
+            expect(await trainOrigin(llama, { name: 'llama3.2:3b', token: 'hf_good0000000000000000000000' })).toEqual(expect.objectContaining({ source: 'meta-llama/Llama-3.2-3B-Instruct', gated: true }));
+            expect((await trainOrigin(llama, { name: 'llama3.2:3b', token: 'hf_good0000000000000000000000' })).problem).toBeUndefined();
+            // Only Hugging Face's own addresses are asked, and the key only for the gated model's first file.
+            expect(asked.every((address) => address.startsWith('https://huggingface.co/'))).toBe(true);
+        } finally {
+            setTrainFetch();
+        }
+    });
+
+    test('a person\'s Hugging Face key is checked, kept sealed, never sent back, and sent to the computer only for a gated model\'s run', async () => {
+        await testStartup.loginAsUser('admin');
+        setTrainFetch(async (address, options = {}) => {
+            const token = options.headers?.Authorization?.slice(7);
+            if (address === 'https://huggingface.co/api/whoami-v2') return { status: token === 'hf_good0000000000000000000000' ? 200 : 401, json: async () => ({ name: 'someone' }) };
+            if (options.method === 'HEAD') return { status: token === 'hf_good0000000000000000000000' ? 302 : 403 };
+            return fakeHub(address);
+        });
+        try {
+            expect((await client.get('/api/v1/trainings/hub-key')).data.key).toBeNull();
+            expect((await client.put('/api/v1/trainings/hub-key', { key: 'not-a-key' }, { validateStatus: () => true })).status).toBe(400);
+            expect((await client.put('/api/v1/trainings/hub-key', { key: 'hf_bad00000000000000000000000' }, { validateStatus: () => true })).data).toMatchObject({ code: 'HUB_KEY' });
+            const saved = (await client.put('/api/v1/trainings/hub-key', { key: 'hf_good0000000000000000000000' })).data;
+            expect(saved.key).toMatchObject({ account: 'someone' });
+            expect(JSON.stringify(saved)).not.toContain('hf_good');
+            expect(JSON.stringify((await client.get('/api/v1/trainings/hub-key')).data)).not.toContain('hf_good');
+            const held = await HubKey.findOne({}).select('+sealed');
+            expect(held.sealed).not.toContain('hf_good');
+
+            const pc = await link('gated-pc');
+            const app = await fakeApp(pc.id, pc.key);
+            const orders = [];
+            app.ws.addEventListener('message', (event) => { const message = JSON.parse(event.data); if (message.type === 'train') orders.push(message); });
+            app.ws.send(JSON.stringify({ type: 'train-state', data: { version: 2, kit: 'ready', job: null } }));
+            await Device.updateOne({ _id: pc.id }, { $set: { 'hardware.gpus': [{ name: 'NVIDIA GeForce RTX 4060 Ti', memoryMb: 8188 }], 'hardware.gpuMemoryMb': 8188, 'hardware.memoryMb': 32768 } });
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const lessons = Array.from({ length: 24 }, (_, at) => `Q: What is rule ${at}?\nA: Rule ${at} says be kind.`).join('\n\n');
+            const start = (base, name) => client.post('/api/v1/trainings', { device: pc.id, base, name, kind: 'habits', lessons }, { validateStatus: () => true });
+            expect((await start('meta-llama/Llama-3.2-3B-Instruct', 'gated-one')).status).toBe(202);
+            const until = async (check) => { for (let tries = 0; tries < 80; tries += 1) { const found = check(); if (found) return found; await new Promise((resolve) => setTimeout(resolve, 25)); } throw new Error('never happened'); };
+            const gated = await until(() => orders.find((one) => one.job?.name === 'gated-one'));
+            expect(gated.job).toMatchObject({ source: 'meta-llama/Llama-3.2-3B-Instruct', token: 'hf_good0000000000000000000000' });
+            await Training.updateMany({ device: pc.id }, { status: 'done' });
+            expect((await start('Qwen/Qwen2.5-0.5B-Instruct', 'open-one')).status).toBe(202);
+            const open = await until(() => orders.find((one) => one.job?.name === 'open-one'));
+            expect(open.job.token).toBeUndefined();
+
+            // Without the key, the gated run is refused with what to do.
+            expect((await client.delete('/api/v1/trainings/hub-key')).data.key).toBeNull();
+            await Training.updateMany({ device: pc.id }, { status: 'done' });
+            expect((await start('meta-llama/Llama-3.2-3B-Instruct', 'gated-two')).data).toMatchObject({ code: 'TRAIN_TERMS', message: expect.stringContaining('Agree to them on its page there') });
         } finally {
             setTrainFetch();
         }
@@ -9902,7 +10001,7 @@ describe('Linked devices', () => {
         expect(await fitOf('Qwen/Qwen2.5-7B-Instruct', 'habits')).toMatchObject({ fits: true, needs: { gpuMb: 7899 } });
         expect(await fitOf('Qwen/Qwen2.5-7B-Instruct', 'facts')).toMatchObject({ fits: false, reason: 'Qwen2.5 7B (7.6B) needs about 20 GB on the graphics card to learn facts, and this computer\'s has 8 GB. It would fit as Habits.' });
         expect(await fitOf('acme/big-one-32b', 'habits')).toMatchObject({ fits: false, reason: 'Big-One-32B (32.8B) needs about 26 GB on the graphics card to learn habits, and this computer\'s has 8 GB. Choose a smaller model.' });
-        expect(await fitOf('meta-llama/Llama-3.2-3B-Instruct', 'habits')).toMatchObject({ fits: false, base: null, reason: expect.stringContaining('agreeing to its makers') });
+        expect(await fitOf('meta-llama/Llama-3.2-3B-Instruct', 'habits')).toMatchObject({ fits: false, lacks: 'terms', base: { source: 'meta-llama/Llama-3.2-3B-Instruct', gated: true }, reason: expect.stringContaining('agreeing to its makers') });
         // The Train tab's list: every model downloaded on the computer, with whether it can be trained there and why not.
         const INFOS = {
             'qwen2.5:0.5b': { 'general.parameter_count': 494032768, 'general.license.link': 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE' },
@@ -9921,7 +10020,7 @@ describe('Linked devices', () => {
         // Too large for this card: it says how large a card would do, which is what a rented one will be chosen by.
         expect(stateOf('big-one:32b')).toMatchObject({ state: 'card', source: 'acme/Big-One-32B', cardMb: 26307, reason: expect.stringContaining('needs about 26 GB on the graphics card') });
         expect(stateOf('llama3.2:3b')).toMatchObject({ state: 'terms', reason: expect.stringContaining('agreeing to its makers') });
-        expect(stateOf('qwen3.5:27b')).toMatchObject({ state: 'kind', reason: expect.stringContaining('pictures or sound') });
+        expect(stateOf('qwen3.5:27b')).toMatchObject({ state: 'card', part: 'text', source: 'Qwen/Qwen3.5-27B' });
         expect(stateOf('mystery:7b')).toMatchObject({ state: 'origin', reason: expect.stringContaining('could not find where this model') });
         expect(stateOf('nomic-embed-text:latest')).toMatchObject({ state: 'other', reason: expect.stringContaining('does not chat') });
         app.tags = null;
