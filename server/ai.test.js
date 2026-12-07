@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4657,7 +4657,7 @@ Let me know if you have more questions!`];
                 expect(text.slice(hairline.text.length)).not.toContain('var HL');
                 const cad = SKILLS.find((skill) => skill.id === 'cadsmith-make-model');
                 expect(await opened(32768, cad.id, cad.name)).toContain('with Locations((0, 0)):\n        Hole(radius=3)');
-                expect(await opened(8192, cad.id, cad.name)).toMatch(/READ BEFORE YOU BUILD\nreferences\/build123d-guide\.md \(about [\d,]+ tokens\): read it with open_skill_file before you build\./);
+                expect(await opened(8192, cad.id, cad.name)).toMatch(/READ BEFORE YOU BUILD\n[^]*references\/build123d-guide\.md \(about [\d,]+ tokens\): read it with open_skill_file before you build\./);
             } finally {
                 state.contextLength = usual;
             }
@@ -6457,7 +6457,7 @@ ${NOTHING_CAME}`);
             const hairline = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
             const onDisk = (name) => fs.readFileSync(new URL(`../../server/instructions/library/hairline/hairline-hairline-create/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
             const paths = hairline.files.map((entry) => entry.path);
-            expect(paths).toEqual(['bench.html', 'build.mjs', 'concepts.md', 'examples/README.md', 'examples/script-shape.js', 'kernel.js', 'look.md', 'look.mjs', 'read.mjs', 'rules.md', 'source.md', 'validate.mjs']);
+            expect(paths).toEqual(['bench.html', 'build.mjs', 'concepts.md', 'examples/README.md', 'examples/RECIPES.md', 'examples/script-shape.js', 'kernel.js', 'look.md', 'look.mjs', 'read.mjs', 'rules.md', 'source.md', 'validate.mjs']);
             // The kit is its project's own, unchanged: the engine carries the mark its authors put on it.
             expect(onDisk('kernel.js')).toMatch(/^\/\* hairline kernel sha256:[0-9a-f]{64} \*\//);
             // Each skill that ships files has them beside its page, and every file it lists is there to read.
@@ -6589,11 +6589,18 @@ ${NOTHING_CAME}`);
             expect(thinkFor('qwen3:14b', undefined, { plain: true })).toBe(false);
             expect(thinkFor('gpt-oss:20b', undefined, { plain: true })).toBe('low');
             expect(thinkFor('qwen3.5:9b', undefined, { plain: true })).toBe(true);
-            expect(thinkFor('gpt-oss:20b', undefined, { building: true })).toBe('high');
+            expect(thinkFor('gpt-oss:20b', undefined, { building: true })).toBe('low');
             expect(thinkFor('qwen3:14b', undefined, { plain: true, building: true })).toBe(true);
             expect(thinkFor('mistral-small:24b', undefined, {})).toBe(true);
             expect(thinkFor('gpt-oss:20b', true, { plain: true })).toBe(true);
             expect(thinkFor('qwen3:14b', false, { building: true })).toBe(false);
+            // A model is given no more to read than keeps it wholly on its graphics card, when the sizes are known.
+            expect(cardContext(5200, 150, 8188)).toBe(8192);
+            expect(cardContext(5200, 150, 12288)).toBe(32768);
+            expect(cardContext(5200, 150, 10240)).toBe(16384);
+            expect(cardContext(9300, 200, 8188)).toBeNull();
+            expect(cardContext(5200, null, 8188)).toBeNull();
+            expect(cardContext(5200, 150, 0)).toBeNull();
             // Qwen 3 with thinking off gets its makers' non-thinking sampling; with thinking on, Ollama's own settings.
             expect(samplingFor('qwen3:14b', false)).toEqual({ temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 });
             expect(samplingFor('qwen3:14b', true)).toEqual({});
@@ -6610,7 +6617,7 @@ ${NOTHING_CAME}`);
             state.toolPlan = [{ thought: 'The figure needs a spring and a cap.', calls: [['open_skill', { skill: 'Hairline Create' }]] }, { thought: 'Now the sum.', calls: [['calculator', { expression: '2 + 2' }]] }];
             state.chatReply = 'Done.';
             await send(oss.id, { content: 'draw a spring' });
-            expect(state.chatCalls.slice(1).every((request) => request.think === 'high')).toBe(true);
+            expect(state.chatCalls.slice(1).every((request) => request.think === 'low')).toBe(true);
             const sent = state.chatCalls[2].messages.filter((message) => message.tool_calls);
             expect(sent.map((message) => message.thinking)).toEqual(['The figure needs a spring and a cap.', 'Now the sum.']);
             // Not for another family, and a person who turned thinking off is not overruled.
@@ -6683,7 +6690,7 @@ ${NOTHING_CAME}`);
             for (const step of [1, 2]) state.toolPlan[step][0][1].parts = 'door panel: 120 × 10 × 5, turns about the pivot';
             const { events: list } = await send(chat.id, { content: 'Draw an isometric figure of a door swinging open on its hinge.' }).finally(() => setBuildPlans());
             expect(state.chatCalls[2].messages.at(-1).content).not.toMatch(/^Nothing was built: \d+%/);
-            expect(hairlineSkillFiles()).toEqual(['examples/README.md', 'examples/script-shape.js']);
+            expect(hairlineSkillFiles()).toEqual(['examples/README.md', 'examples/RECIPES.md', 'examples/script-shape.js']);
             expect(list.at(-1).reply.steps.length).toBeGreaterThanOrEqual(2);
             state.toolPlan = [];
         });
