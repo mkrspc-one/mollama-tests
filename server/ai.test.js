@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -3782,7 +3782,9 @@ Let me know if you have more questions!`];
             expect(map.files.map((file) => file.path)).toEqual(['examples/combining.md', 'examples/comparison.md', 'examples/concept.md', 'examples/machine.md', 'examples/plain.md', 'examples/process.md']);
             // Every example the map names is one of its files, and every component an example draws can be drawn.
             for (const file of map.files) {
-                expect(map.text).toContain(file.path);
+                // The map names them by kind, examples/<kind>.md, so they are not copied whole.
+                expect(map.text).toContain('examples/<kind>.md');
+                expect(map.text).toMatch(new RegExp(`\\(([a-z]+, )*${file.path.replace(/^examples\/|\.md$/g, '')}(, [a-z]+)*\\)`));
                 expect(componentFaults(fs.readFileSync(`${map.folder}/${file.path}`, 'utf8')).faults).toEqual([]);
             }
             state.mapsSeen = 0;
@@ -4615,6 +4617,62 @@ Let me know if you have more questions!`];
                 expect(await opened(8192, cad.id, cad.name)).toMatch(/READ BEFORE YOU BUILD\nreferences\/build123d-guide\.md \(about [\d,]+ tokens\): read it with open_skill_file before you build\./);
             } finally {
                 state.contextLength = usual;
+            }
+        });
+
+        test('every IN THIS CHAT note names steps its skill still has', () => {
+            // A skill updated so a step is renamed or gone fails here, so its note is written again.
+            for (const [id, notes] of Object.entries(HERE_NOTES)) {
+                const skill = SKILLS.find((one) => one.id === id);
+                expect(skill, id).toBeTruthy();
+                expect(notes.steps.length).toBeGreaterThan(0);
+                for (const [step, here] of notes.steps) {
+                    expect(skill.text, `${id}: ${step}`).toContain(step);
+                    expect(here.trim().length).toBeGreaterThan(0);
+                }
+            }
+            expect(Object.keys(HERE_NOTES).sort()).toEqual(['anatomy-anatomy', 'cadsmith-edit-model', 'cadsmith-make-mechanism', 'cadsmith-make-model', 'explainer-visual-explainer', 'hairline-hairline-create']);
+            // A note is sent only when the function it relies on is offered: the CadSmith, Anatomy and Visual Explainer
+            // functions need sandboxes, which the suite has not set up; Hairline's build needs none.
+            expect(hereNotes(SKILLS.find((one) => one.id === 'cadsmith-make-model'))).toBe('');
+            expect(hereNotes(SKILLS.find((one) => one.id === 'marketing-copywriting'))).toBe('');
+            const hairline = hereNotes(SKILLS.find((one) => one.id === 'hairline-hairline-create'));
+            expect(hairline).toMatch(/^\n\nIN THIS CHAT\nThese steps of the skill work differently here\. .*\n- 2\. Build: /);
+            // A line whose own function is not offered is left out: hairline_read needs sandboxes.
+            expect(hairline).not.toContain('0. Source');
+        });
+
+        test('the IN THIS CHAT notes come after a skill\'s own text, whole, in parts and in the system message', async () => {
+            const hairline = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
+            const notes = hereNotes(hairline);
+            const usual = state.contextLength;
+            try {
+                state.contextLength = 32768;
+                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: [hairline.id] });
+                state.toolPlan = [[['open_skill', { skill: hairline.name }]]];
+                state.chatCalls.length = 0;
+                await send(chat.id, { content: 'build it' });
+                const text = state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content;
+                // Nothing is put in front of the skill's own text: the notes follow it, before the pages read first.
+                expect(text.startsWith(`${hairline.text}${notes}\n\nREAD BEFORE YOU BUILD\n`)).toBe(true);
+            } finally {
+                state.contextLength = usual;
+            }
+            // Opened in parts, the first answer ends with the notes; a part asked for later does not repeat them.
+            const first = skillInParts(hairline, 8192).content;
+            expect(first.startsWith(skillParts(hairline.text).start)).toBe(true);
+            expect(first.endsWith(notes)).toBe(true);
+            expect(skillInParts(hairline, 8192, '2').content).not.toContain('IN THIS CHAT');
+            // A model that cannot use tools is sent the skill in full, with its notes after it.
+            setWordRoom(Infinity);
+            state.noTools = true;
+            try {
+                const plain = await newChat({ model: 'qwen2.5-coder:7b', skills: [hairline.id] });
+                state.chatCalls.length = 0;
+                await send(plain.id, { content: 'make a Hairline figure of a door on hinges' });
+                expect(state.chatCalls[0].messages[0].content).toContain(`${hairline.text}${notes}`);
+            } finally {
+                state.noTools = false;
             }
         });
 
