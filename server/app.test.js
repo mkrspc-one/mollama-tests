@@ -258,6 +258,38 @@ describe('App Controller and Routes - Comprehensive Tests', () => {
                 expect(daily.map((day) => day.day)).toEqual([...daily.map((day) => day.day)].sort());
             });
 
+            test('gives requests for every weekday and hour of the last week, Monday first', async () => {
+                await testStartup.loginAsUser('admin');
+                const response = await client.get('/api/v1/logs/stats');
+                const weekHours = response.data.stats.trafficPatterns.weekHours;
+                expect(weekHours.map((row) => row.day)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+                for (const row of weekHours) {
+                    expect(row.hours).toHaveLength(24);
+                    for (const count of row.hours) expect(Number.isInteger(count) && count >= 0).toBe(true);
+                    expect(row.total).toBe(row.hours.reduce((sum, count) => sum + count, 0));
+                }
+                expect(weekHours.reduce((sum, row) => sum + row.total, 0)).toBeGreaterThan(0);
+            });
+
+            test('gives response times in seven ordered buckets, every bucket present', async () => {
+                await testStartup.loginAsUser('admin');
+                const response = await client.get('/api/v1/logs/stats');
+                const histogram = response.data.stats.performance.histogram;
+                expect(histogram.map((bucket) => bucket.min)).toEqual([0, 50, 100, 250, 500, 1000, 2000]);
+                expect(histogram.map((bucket) => bucket.max)).toEqual([50, 100, 250, 500, 1000, 2000, null]);
+                for (const bucket of histogram) expect(bucket).toEqual({label: expect.any(String), min: expect.any(Number), max: bucket.max === null ? null : expect.any(Number), count: expect.any(Number)});
+                expect(histogram.reduce((sum, bucket) => sum + bucket.count, 0)).toBeGreaterThan(0);
+            });
+
+            test('keeps the userId filter on the weekday grid and the histogram', async () => {
+                await testStartup.loginAsUser('admin');
+                const all = await client.get('/api/v1/logs/stats');
+                const own = await client.get(`/api/v1/logs/stats?userId=${testStartup.user.id}`);
+                const total = (data) => data.stats.trafficPatterns.weekHours.reduce((sum, row) => sum + row.total, 0);
+                expect(total(own.data)).toBeLessThanOrEqual(total(all.data));
+                expect(own.data.stats.performance.histogram).toHaveLength(7);
+            });
+
             test('should support userId filtering', async () => {
                 await testStartup.loginAsUser('admin');
                 const userId = testStartup.user.id;

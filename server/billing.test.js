@@ -756,4 +756,72 @@ describe('Billing', () => {
             expect(await balance(buyer.id)).toBe(0);
         });
     });
+
+    describe('Credit history for charts', () => {
+        const at = (daysAgo, hour = 12) => {
+            const now = new Date();
+            return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysAgo, hour));
+        };
+        const dayOf = (daysAgo) => at(daysAgo).toISOString().slice(0, 10);
+        const put = (user, seq, kind, amount, balance, about, daysAgo, extra = {}) => CreditLine.collection.insertOne({
+            service: BILLING_SERVICE, user: new mongoose.Types.ObjectId(String(user)), live: false, seq, kind, amount, held: 0, balance, heldTotal: 0, about, createdAt: at(daysAgo), ...extra
+        });
+
+        beforeAll(async () => {
+            await CreditLine.collection.deleteMany({ service: BILLING_SERVICE, user: { $in: [new mongoose.Types.ObjectId(String(buyer.id)), new mongoose.Types.ObjectId(String(other.id))] } });
+            await put(buyer.id, 1, 'topup', 5000, 5000, 'Payment', 40);
+            await put(buyer.id, 2, 'charge', -300, 4700, 'Cloud: some model', 5);
+            await put(buyer.id, 3, 'charge', -200, 4500, 'Cloud: another model', 5, { createdAt: at(5, 15) });
+            await put(buyer.id, 4, 'hold', -1000, 3500, 'A rented card', 2, { held: 1000, heldTotal: 1000 });
+            await put(buyer.id, 5, 'charge', 400, 3900, 'A rented card used', 1, { held: -1000, heldTotal: 0, key: 'settle:abc' });
+            await put(buyer.id, 6, 'adjustment', 100, 4000, 'Sorry', 1, { createdAt: at(1, 18) });
+            await put(other.id, 1, 'topup', 9999, 9999, 'Payment', 3);
+        });
+
+        it('gives the balance of each day, carried over days with no lines', async () => {
+            await testStartup.loginAsUser('user');
+            const { status, data } = await client.get('/api/v1/billing/history?days=30');
+            expect(status).toBe(200);
+            expect(data.days).toBe(30);
+            expect(data.series).toHaveLength(30);
+            const day = (daysAgo) => data.series.find((entry) => entry.day === dayOf(daysAgo));
+            expect(data.series[0].balance).toBe(5000);
+            expect(day(6).balance).toBe(5000);
+            expect(day(5)).toMatchObject({ balance: 4500, spent: 500, added: 0 });
+            expect(day(3).balance).toBe(4500);
+            expect(day(2)).toMatchObject({ balance: 3500, spent: 0, added: 0 });
+            expect(day(1)).toMatchObject({ balance: 4000, spent: 600, added: 100 });
+            expect(day(0).balance).toBe(4000);
+            expect(data.series.at(-1).day).toBe(dayOf(0));
+        });
+
+        it('adds up what was spent by reason', async () => {
+            await testStartup.loginAsUser('user');
+            const { data } = await client.get('/api/v1/billing/history?days=30');
+            expect(data.where).toEqual([{ reason: 'Cloud', cents: 500 }, { reason: 'Rented computers', cents: 600 }].sort((a, b) => b.cents - a.cents));
+            expect(data.spent).toBe(1100);
+            expect(data.where.reduce((sum, part) => sum + part.cents, 0)).toBe(data.spent);
+            expect(data.added).toBe(100);
+        });
+
+        it('counts the balance from before the span and only your own lines', async () => {
+            await testStartup.loginAsUser('user');
+            const { data } = await client.get('/api/v1/billing/history?days=7');
+            expect(data.series[0]).toMatchObject({ day: dayOf(6), balance: 5000 });
+            await testStartup.loginAsUser('creator');
+            const mine = await client.get('/api/v1/billing/history?days=7');
+            expect(mine.data.series.at(-1).balance).toBe(9999);
+            expect(mine.data.series[0].balance).toBe(0);
+            expect(mine.data.where).toEqual([]);
+        });
+
+        it('keeps the days between 7 and 365, and needs a sign-in', async () => {
+            await testStartup.loginAsUser('user');
+            expect((await client.get('/api/v1/billing/history?days=1')).data.series).toHaveLength(7);
+            expect((await client.get('/api/v1/billing/history?days=9999')).data.series).toHaveLength(365);
+            expect((await client.get('/api/v1/billing/history?days=abc')).data.days).toBe(30);
+            expect((await client.get('/api/v1/billing/history')).data.days).toBe(30);
+            expect((await new ApiClient(testStartup.baseURL).get('/api/v1/billing/history')).status).toBe(401);
+        });
+    });
 });

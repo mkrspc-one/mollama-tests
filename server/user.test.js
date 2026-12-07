@@ -1078,6 +1078,17 @@ describe('User Comprehensive Tests', () => {
                 expect(response.data.overview).toBeDefined(); // Note: "overview" based on actual response
             });
 
+            test('gives sign-ups for each of the last 30 days, today last', async () => {
+                await testStartup.loginAsUser('admin');
+                const response = await client.get('/api/v1/users/stats/overview');
+                const signups = response.data.overview.signups;
+                expect(signups).toHaveLength(30);
+                expect(signups.at(-1).day).toBe(new Date().toISOString().slice(0, 10));
+                for (const day of signups) expect(day).toEqual({day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), count: expect.any(Number)});
+                expect(signups.map((day) => day.day)).toEqual([...signups.map((day) => day.day)].sort());
+                expect(new Set(signups.map((day) => day.day)).size).toBe(30);
+            });
+
             test('should support filtering parameters', async () => {
                 await testStartup.loginAsUser('admin');
 

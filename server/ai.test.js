@@ -4154,7 +4154,7 @@ Let me know if you have more questions!`];
         ProgressBar: ['value', 'max', 'label', 'showPercentage', 'color', 'size', 'striped', 'animated'],
         CircularProgress: ['size', 'color'],
         Data: ['src', 'variant', 'key', 'label', 'as', 'colors'],
-        Chart: ['src', 'kind', 'x', 'y', 'series', 'title', 'unit', 'emphasis', 'height'],
+        Chart: ['src', 'kind', 'x', 'y', 'series', 'size', 'title', 'unit', 'emphasis', 'height'],
         Flow: ['height', 'arrange', 'minimap', 'background', 'id', 'label', 'color', 'shape', 'size', 'weight', 'align', 'width', 'x', 'y', 'group', 'source', 'target', 'type', 'arrow', 'start', 'dashed', 'animated', 'labelsize', 'labelbg', 'from', 'to', 'bend', 'corner', 'collapsible', 'collapsed'],
         TreeView: ['label'],
         Image: ['src', 'alt', 'width', 'height'],
@@ -4204,7 +4204,7 @@ Let me know if you have more questions!`];
             expect(componentFaults(block('<Chart kind="line" x="month" y="sales" unit="$">\n  <Row month="Jan" sales="12" />\n</Chart>')).faults).toEqual([]);
             const wrong = componentFaults(block('<Chart kind="pie" x="part" y="share">\n  <Row part="A" share="3" />\n</Chart>'));
             expect(wrong.valuesOnly).toBe(true);
-            expect(wrong.faults[0]).toContain('line, area, column, bar, stacked, segmented, scatter');
+            expect(wrong.faults[0]).toContain('line, area, column, bar, stacked, diverging, multiples, segmented, donut, waffle, treemap, scatter, bubble, histogram, box, heatmap, calendar, timeline, dumbbell, slope, radar');
             expect(componentFaults(block('<Chart height="tall"><Row a="1" /></Chart>')).faults[0]).toContain('must be a number');
         });
 
@@ -6457,7 +6457,7 @@ ${NOTHING_CAME}`);
             const hairline = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
             const onDisk = (name) => fs.readFileSync(new URL(`../../server/instructions/library/hairline/hairline-hairline-create/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
             const paths = hairline.files.map((entry) => entry.path);
-            expect(paths).toEqual(['bench.html', 'build.mjs', 'concepts.md', 'examples/gears.js', 'examples/lever.js', 'examples/README.md', 'examples/riffle.js', 'examples/slider.js', 'examples/spring-button.js', 'examples/terrain.js', 'kernel.js', 'look.md', 'look.mjs', 'read.mjs', 'rules.md', 'source.md', 'validate.mjs']);
+            expect(paths).toEqual(['bench.html', 'build.mjs', 'concepts.md', 'examples/README.md', 'examples/script-shape.js', 'kernel.js', 'look.md', 'look.mjs', 'read.mjs', 'rules.md', 'source.md', 'validate.mjs']);
             // The kit is its project's own, unchanged: the engine carries the mark its authors put on it.
             expect(onDisk('kernel.js')).toMatch(/^\/\* hairline kernel sha256:[0-9a-f]{64} \*\//);
             // Each skill that ships files has them beside its page, and every file it lists is there to read.
@@ -6474,7 +6474,7 @@ ${NOTHING_CAME}`);
             expect(bench.data).toMatchObject({ success: true, skill: hairline.id, path: 'bench.html', text: onDisk('bench.html') });
             expect(bench.data.text).toContain('<script id="hl-kernel">/*KERNEL*/</script>');
             expect(bench.data.text).toContain('/*FIGURE*/');
-            expect((await fileOf(hairline.id, 'examples/terrain.js')).data.text).toBe(onDisk('examples/terrain.js'));
+            expect((await fileOf(hairline.id, 'examples/script-shape.js')).data.text).toBe(onDisk('examples/script-shape.js'));
             // Nothing but a listed file is ever read: no way up and out of the folder, and no other skill's page.
             for (const outside of ['../hairline-hairline-create.md', '../../THIRD_PARTY.md', 'examples/../../hairline-hairline-adopt.md', 'nothing.js', '/etc/passwd', 'kernel.js/..']) {
                 expect((await fileOf(hairline.id, outside)).status, outside).toBe(404);
@@ -6570,12 +6570,13 @@ ${NOTHING_CAME}`);
             expect(opened).toMatch(/^hairline_build was not run: the Hairline Create skill had not been read in this chat\. Here it is\. Work by it, then call hairline_build again\.\n\nSKILL: Hairline Create/);
             // The skill comes with its index of worked figures and one small one, said to show the calls, not the object.
             expect(opened).toContain('examples/README.md:');
-            expect(opened).toContain('examples/spring-button.js (shows how a script is written; it is not the object you were asked for: build the parts of that object):');
+            expect(opened).toContain('examples/script-shape.js (shows how a script is written; it is not the object you were asked for: build the parts of that object):');
             // A build that is an example with little changed is caught, unless the request names the example's own object.
             const hairlineSkill = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
             const lever = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/lever.js', import.meta.url), 'utf8');
             const renamed = lever.replace(/lever/g, 'door').replace(/plank/g, 'panel');
-            expect(copiedExample(hairlineSkill, renamed, 'Draw a door swinging open on its hinge.')).toMatchObject({ file: 'examples/lever.js' });
+            // Whole figures are no longer within a model's reach, so there is none to hand back renamed.
+            expect(copiedExample(hairlineSkill, renamed, 'Draw a door swinging open on its hinge.')).toBeNull();
             expect(copiedExample(hairlineSkill, renamed, 'Draw a lever lifting a block.')).toBeNull();
             const spring = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/spring-button.js', import.meta.url), 'utf8');
             expect(copiedExample(hairlineSkill, spring.split('\n').slice(0, 6).join('\n'), 'Draw a door.')).toBeNull();
@@ -6670,7 +6671,8 @@ ${NOTHING_CAME}`);
             expect(unreminded(state.chatCalls[1].messages.at(-1).content)).toBe(page('Badge'));
         });
 
-        test('a build that is a skill example renamed is sent back once without running, then runs if sent again', async () => {
+        const hairlineSkillFiles = () => SKILLS.find((skill) => skill.id === 'hairline-hairline-create').files.map((file) => file.path).filter((one) => one.startsWith('examples/'));
+        test('whole figures are out of reach of a model, so a build is never refused as a renamed example', async () => {
             const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
             const lever = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/lever.js', import.meta.url), 'utf8');
             const renamed = lever.replace(/lever/g, 'door').replace(/plank/g, 'panel');
@@ -6680,9 +6682,9 @@ ${NOTHING_CAME}`);
             setBuildPlans(true);
             for (const step of [1, 2]) state.toolPlan[step][0][1].parts = 'door panel: 120 × 10 × 5, turns about the pivot';
             const { events: list } = await send(chat.id, { content: 'Draw an isometric figure of a door swinging open on its hinge.' }).finally(() => setBuildPlans());
-            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built: \d+% of this script's lines are examples\/lever\.js as it is\./);
-            expect(state.chatCalls[3].messages.at(-1).content).not.toMatch(/^Nothing was built: \d+%/);
-            expect(list.at(-1).reply.steps[1].failed).toBe('failed');
+            expect(state.chatCalls[2].messages.at(-1).content).not.toMatch(/^Nothing was built: \d+%/);
+            expect(hairlineSkillFiles()).toEqual(['examples/README.md', 'examples/script-shape.js']);
+            expect(list.at(-1).reply.steps.length).toBeGreaterThanOrEqual(2);
             state.toolPlan = [];
         });
 
@@ -7004,6 +7006,10 @@ ${NOTHING_CAME}`);
                 expect(twice.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): The find text of change 1 is not in it\.\nWHERE: [^]*\nNEXT: Give the lines it replaces instead \(the script has lines 1 to \d+\), or copy the text exactly\.\n\nAlso:\nThe nearest lines are \d+ to \d+:\n[\s\S]*const WIDTH = 600;/);
                 // A change may name lines instead of quoting them; line changes refer to the text before the call.
                 expect(applyChanges('a\nb\nc\nd', [{ lines: '2-3', replace: 'B\nC\nX' }])).toEqual({ code: 'a\nB\nC\nX\nd' });
+                // Asked to fit, lines sent at the wrong depth are moved as a block to the depth of the lines they replace.
+                expect(applyChanges('def f():\n    a = 1\n    return a', [{ lines: '2', replace: 'a = 2\nif a:\n    a = 3' }], true)).toEqual({ code: 'def f():\n    a = 2\n    if a:\n        a = 3\n    return a' });
+                expect(applyChanges('a = 1\nb = 2', [{ lines: '2', replace: '        b = 3' }], true)).toEqual({ code: 'a = 1\nb = 3' });
+                expect(applyChanges('def f():\n    a = 1', [{ lines: '2', replace: 'a = 2' }])).toEqual({ code: 'def f():\na = 2' });
                 expect(applyChanges('a\nb\nc\nd', [{ lines: '4', replace: 'D' }, { lines: '1', replace: 'A' }, { find: 'b', replace: 'B2' }])).toEqual({ code: 'A\nB2\nc\nD' });
                 expect(applyChanges('a\nb', [{ lines: '3-4', replace: 'x' }]).problem).toBe('The lines of change 1 (3-4) are not lines of it: it has lines 1 to 2. Give the first and last line of the part to replace, joined by a dash.');
                 expect(applyChanges('a\nb\nc', [{ lines: '1-2', replace: 'x' }, { lines: '2', replace: 'y' }]).problem).toMatch(/name the same lines/);
@@ -7241,9 +7247,14 @@ ${NOTHING_CAME}`);
                 await turn(chat, [['cad_build', { code: blocky, name: 'bracket' }]]);
                 expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('result = part.part\nexport_step(result, "./output/bracket.step")\nexport_stl(result, "./output/bracket.stl")');
                 const before = uploads.length;
-                const broken = await turn(chat, [['cad_change', { change: [{ lines: '4', replace: 'export_step(result, "./output/bracket.step")' }] }]]);
-                expect(broken.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): Nothing was changed or run: after that change line 4 would break the script \(nothing is indented under line 3, which ends with a colon\)\.\n[^]*\nAlso:\nThe script is as it was\. The lines that change named read:\nLines 2 to 6 of 7 \(line: text\):\n {3}2: width = 40\n {3}3: with BuildPart\(\) as part:\n {3}4: {5}Box\(80, width, 6\)/);
+                const broken = await turn(chat, [['cad_change', { change: [{ lines: '3', replace: 'width = 41' }] }]]);
+                expect(broken.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): Nothing was changed or run: after that change line 4 would break the script \(it is indented with no block above it\)\.\n[^]*The script is as it was\. The lines that change named read:\nLines 1 to 5 of 7 \(line: text\):[^]* {3}3: with BuildPart\(\) as part:\n {3}4: {5}Box\(80, width, 6\)/);
                 expect(uploads.length).toBe(before);
+                // Lines sent at the wrong depth are fitted to the lines they replace, and the script runs.
+                outs.push({ out: facts([solid]), files: built });
+                const fitted = await turn(chat, [['cad_change', { change: [{ lines: '4', replace: 'Box(90, width, 6)' }] }]]);
+                expect(fitted.told[0]).not.toMatch(/would break the script/);
+                expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('with BuildPart() as part:\n    Box(90, width, 6)\nresult');
                 expect(indentFault('if a:\n    b = [1,\n2]\nc = 1')).toBeNull();
                 expect(indentFault('a = 1\n    b = 2')).toEqual({ line: 2, why: 'it is indented with no block above it' });
                 expect(indentFault('if a:\n        b = 1\n    c = 2')).toEqual({ line: 3, why: 'its indent matches no block above it' });
@@ -7481,7 +7492,7 @@ ${NOTHING_CAME}`);
             // The Hairline example already given is named instead of "the closest figure".
             expect(exampleGiven(new Map([['file:hairline-hairline-create/examples/spring-button.js', 'given']]), { messages: [] })).toBe('examples/spring-button.js');
             expect(exampleGiven(new Map(), { messages: [{ steps: [{ tool: 'Skill file', input: 'examples/lever.js (Hairline Create)', failed: null }] }] })).toBe('examples/lever.js');
-            expect(exampleGiven(new Map(), { messages: [{ steps: [{ tool: 'Skill', input: 'Hairline Create', failed: null }] }] })).toBe('examples/spring-button.js');
+            expect(exampleGiven(new Map(), { messages: [{ steps: [{ tool: 'Skill', input: 'Hairline Create', failed: null }] }] })).toBe('examples/script-shape.js');
             expect(exampleGiven(new Map(), { messages: [] })).toBeNull();
             expect(HAIRLINE_GROUND).toContain('do not say it matches the plan');
         });
