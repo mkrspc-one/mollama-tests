@@ -6705,6 +6705,11 @@ ${NOTHING_CAME}`);
             expect(slipFixes('g = cq.Workplane().polar_array(20, 18)', "AttributeError: 'Workplane' object has no attribute 'polar_array'. Did you mean: 'polarArray'?")).toEqual({ code: 'g = cq.Workplane().polarArray(20, 18)', fix: 'polar_array → polarArray' });
             expect(slipFixes('with BuildPart():\n    extrude(2)', "RuntimeError: extrude doesn't accept int, did you intend <keyword>=2?")).toEqual({ code: 'with BuildPart():\n    extrude(amount=2)', fix: 'extrude(…) → extrude(amount=…)' });
             expect(slipFixes('x = cylinder(3)', "NameError: name 'cylinder' is not defined. Did you mean: 'Cylinder'?").code).toBe('x = Cylinder(3)');
+            // A shape under a name build123d lacks, and a part-building function that forgot its return.
+            expect(slipFixes('Oval(60, 40)', "NameError: name 'Oval' is not defined. Did you mean: 'eval'?")).toEqual({ code: 'Ellipse(60, 40)', fix: 'Oval → Ellipse' });
+            const noReturn = 'def bowl():\n    with BuildPart() as b:\n        Box(1, 2, 3)\n\nresult = bowl() + Box(1, 1, 1)';
+            expect(slipFixes(noReturn, "TypeError: unsupported operand type(s) for +: 'NoneType' and 'Part'")).toEqual({ code: 'def bowl():\n    with BuildPart() as b:\n        Box(1, 2, 3)\n    return b.part\n\nresult = bowl() + Box(1, 1, 1)', fix: 'bowl: added the missing return' });
+            expect(slipFixes('def bowl():\n    with BuildPart() as b:\n        Box(1, 2, 3)\n    return b.part', "TypeError: 'NoneType'")).toBeNull();
             expect(slipFixes('x = translate(3)', "NameError: name 'translate' is not defined")).toBeNull();
             expect(slipFixes('cq.Workplane.Workplane("XY")', "AttributeError: type object 'Workplane' has no attribute 'Workplane'. Did you mean: 'workplane'?")).toBeNull();
             // A change written on one line with \n marks has its lines broken; an empty find is said plainly.
