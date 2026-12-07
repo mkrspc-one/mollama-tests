@@ -3029,7 +3029,7 @@ describe('Chat endpoints', () => {
             state.toolPlan = [[['ask_user', { question: 'What is it for?' }]]];
             const first = await send(chat.id, { content: 'and again' });
             expect(state.chatCalls).toHaveLength(2);
-            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringMatching(/^Nothing was asked: a question is never the first thing in a reply\. Answer the request now with what you have/) });
+            expect(state.chatCalls[1].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringMatching(/^Not asked yet: do the work first\. Write the answer now from what you were given/) });
             expect(first.events.at(-1).reply.content).toBe('Happy to help.');
             // A person who asks to be asked is asked, even with nothing written first.
             state.chatCalls.length = 0;
@@ -4985,7 +4985,7 @@ Let me know if you have more questions!`];
                 expect(results[1].content).toMatch(/^\[Put away to save room: what web_search returned for \{"query":"duck model 1 in glTF/);
                 for (const kept of results.slice(2, 4)) expect(kept.content).not.toMatch(/^\[Put away/);
                 // Asked for again, the put-away result comes back whole, not as a reminder.
-                expect(results[4].content).not.toMatch(/^\[Put away|^You already called/);
+                expect(results[4].content).not.toMatch(/^\[Put away|^Not run again/);
                 expect(results[4].content).toContain('duck model 0');
                 expect(results[4].content.length).toBeGreaterThan(600);
             });
@@ -8466,7 +8466,7 @@ ${NOTHING_CAME}`);
                 await send(chat.id, { content: 'and again' });
                 expect(state.searches).toHaveLength(1);
                 expect(state.chatCalls).toHaveLength(3);
-                expect(state.chatCalls[2].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringContaining('You already called web_search with the same input') });
+                expect(state.chatCalls[2].messages.at(-1)).toMatchObject({ role: 'tool', content: expect.stringContaining('Not run again: you already called web_search with the same input') });
             });
         });
     });
