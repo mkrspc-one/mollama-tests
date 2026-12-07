@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, machineCards, machinePoolName, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -9679,6 +9679,22 @@ describe('Linked devices', () => {
         expect(poolScene({ computers: [], networks: [], checks: null, main: null })).toEqual({ cables: [], homes: [], issues: [], flows: [] });
     });
 
+    test('a rented machine with several cards stands as a pool of its cards, joined by the machine and not a network', () => {
+        const card = (at, online = true) => ({ id: `r1:card:${at}`, machine: 'r1', name: `A40 ${at}`, online, form: 'card', reason: 'cards', role: 'off', homes: [], problems: [], cables: [] });
+        const home = { id: 'pc', name: 'PC', online: true, form: 'desktop', role: 'off', homes: [{ id: 'h1', wired: true, public: false }], problems: [], cables: [] };
+        const scene = poolScene({ computers: [home, card(1), card(2), card(3)], networks: [], checks: null, main: null });
+        expect(scene.cables).toEqual([
+            { a: 'r1:card:1', b: 'r1:card:2', state: 'works', plug: 'machine' },
+            { a: 'r1:card:2', b: 'r1:card:3', state: 'works', plug: 'machine' }
+        ]);
+        // On no home network, with no warning and no memory lent: Ollama spreads the model inside the machine.
+        expect(scene.homes.flatMap((one) => one.members.map((member) => member.id))).toEqual(['pc']);
+        expect(scene.issues).toEqual([]);
+        expect(scene.flows).toEqual([]);
+        const offline = poolScene({ computers: [card(1, false), card(2, false)], networks: [], checks: null, main: null });
+        expect(offline.cables.map((cable) => cable.state)).toEqual(['plain']);
+    });
+
     test('the checks between computers come back as one entry per pair and way, judged by what a pool needs', () => {
         const known = new Set(['i9', 'm3', 'pc']);
         const at = new Date();
@@ -11670,6 +11686,66 @@ describe('Linked devices', () => {
             expect(rental.price).toBe(L40_PRICE);
             expect(hs.machines.size).toBe(1);
         }));
+
+        test('machines with 2, 4 or 8 cards are offered, each with its count, memory together, disk and price', () => withRunpod(async () => {
+            rp.gpus = [{ ...gpu('NVIDIA A40', 'A40', 48, 0.40), maxGpuCountSecureCloud: 4, minVcpuCount: 9, minRam: 50 }, gpu('NVIDIA L40S', 'L40S', 48, 0.86)];
+            await testStartup.loginAsUser('user');
+            await credit(testStartup.user.id, 5000);
+            const listed = (await client.get('/api/v1/rentals/cards')).data;
+            const byKey = Object.fromEntries([...listed.cards, ...listed.unavailable].map((card) => [card.flavor, card]));
+            expect(Object.keys(byKey).filter((key) => key.startsWith('a40-')).sort()).toEqual(['a40-48x1', 'a40-48x2', 'a40-48x4']);
+            expect(byKey['a40-48x2']).toMatchObject({ name: 'A40 × 2', count: 2, memoryMb: 96 * 1024, diskGb: 160, cpu: 18, ramGb: 100, price: rentalPrice(80) });
+            expect(byKey['a40-48x4']).toMatchObject({ count: 4, memoryMb: 192 * 1024, diskGb: 320, price: rentalPrice(160) });
+            // RunPod says nothing of more than one L40S, so only the single card is offered.
+            expect(Object.keys(byKey).filter((key) => key.startsWith('l40s-'))).toEqual(['l40s-48x1']);
+            // Hyperstack's two-card L40 machine is listed too, out of stock right now.
+            expect(listed.unavailable.find((card) => card.flavor === 'l40-48x2')).toMatchObject({ count: 2, memoryMb: 96 * 1024, diskGb: 100 });
+
+            const started = await client.post('/api/v1/rentals', { flavor: 'a40-48x2', price: rentalPrice(80) }, any);
+            expect(started.status).toBe(201);
+            expect(started.data.rental.card).toMatchObject({ name: 'A40 × 2', count: 2, memoryMb: 96 * 1024 });
+            const sent = rp.calls.find((call) => call.method === 'POST' && call.path === '/pods').body;
+            expect(sent).toMatchObject({ gpu: { id: 'NVIDIA A40', count: 2 }, disk: 160 });
+            const rental = await Rental.findById(started.data.rental.id);
+            expect([rental.card.count, rental.cost]).toEqual([2, 80]);
+
+            // Before it links, the picker already names it like a pool, from its rental.
+            const pickable = (await client.get('/api/v1/devices?with=online')).data.devices;
+            expect(pickable.find((one) => one.id === String(rental.device))).toMatchObject({ name: 'Pool: A40 × 2, rented', cards: 2 });
+            const pools = (await client.get('/api/v1/devices/pools')).data;
+            const cards = pools.computers.filter((one) => one.machine === String(rental.device));
+            expect(cards.map((one) => one.id)).toEqual([`${rental.device}:card:1`, `${rental.device}:card:2`]);
+            expect(cards[0]).toMatchObject({ form: 'card', reason: 'cards', role: 'off', gpuMemoryMb: 48 * 1024, together: { count: 2, gpuMemoryMb: 96 * 1024 }, message: expect.stringMatching(/^These 2 cards share one rented machine/) });
+            expect(pools.scene.cables).toContainEqual({ a: cards[0].id, b: cards[1].id, state: 'plain', plug: 'machine' });
+            expect(JSON.stringify(pools.networks)).not.toContain(String(rental.device));
+            // Still one machine underneath: never part of a llama.cpp pool.
+            expect((await client.put(`/api/v1/devices/${rental.device}/pool`, { role: 'lend' }, any)).data.code).toBe('RENTED_NOT_POOLED');
+        }));
+
+        test('a rented machine\'s cards are counted together for the memory fit, and its picker label says so', async () => {
+            // An ordinary person: an owner's picker would also ask the online services.
+            await testStartup.loginAsUser('user');
+            const owner = testStartup.user.id;
+            const device = await Device.create({ name: 'Rented H100 × 2', kind: 'companion', hostname: `${owner}:rented-x`, registeredBy: owner, keyHash: 'x', rental: new mongoose.Types.ObjectId(),
+                hardware: { memoryMb: 245760, gpus: [{ name: 'NVIDIA H100 80GB HBM3', memoryMb: 81559 }, { name: 'NVIDIA H100 80GB HBM3', memoryMb: 81559 }], gpuMemoryMb: 81559 } });
+            try {
+                expect(machineCards(device)).toEqual({ gpu: 'H100 80GB HBM3', count: 2, memoryMb: 81559 });
+                expect(machinePoolName(machineCards(device))).toBe('Pool: H100 80GB HBM3 × 2, rented');
+                const listed = (await client.get('/api/v1/devices')).data.devices.find((one) => one.id === device.id);
+                expect(listed.hardware).toMatchObject({ gpuMemoryMb: 2 * 81559, gpuName: 'NVIDIA H100 80GB HBM3 × 2' });
+                // A model too large for one card runs fully on the two together.
+                const large = { sizeMb: 120000, parameters: 123 };
+                expect(fitModel(large, { gpuMemoryMb: 81559, memoryMb: 245760 }).verdict).toBe('mixed');
+                expect(fitModel(large, listed.hardware).verdict).toBe('gpu');
+                expect(freeHardware(listed.hardware, { freeMb: 200000, gpuFreeMb: 150000 }).gpuMemoryMb).toBe(150000 + 1536);
+                const picked = (await client.get('/api/v1/devices?with=online')).data.devices.find((one) => one.id === device.id);
+                expect(picked.name).toBe('Pool: H100 80GB HBM3 × 2, rented');
+                // A computer of one's own with two cards is not renamed: only a rented machine is.
+                expect(machineCards({ ...device.toObject(), rental: null })).toBeNull();
+            } finally {
+                await Device.deleteOne({ _id: device._id });
+            }
+        });
 
         test('one name per kind of card across providers, without mixing up similar cards', () => {
             const key = (gpu, gb, count = 1) => cardKey({ gpu, memoryMb: gb * 1024 * count, count });
