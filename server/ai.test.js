@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -896,11 +896,12 @@ const fakeOllama = (host, signal) => ({
         }
         if (request.stream === false) return { message: { role: 'assistant', content: state.chatReply }, done: true };
         // A call the model was cut off in the middle of, as the online client reports it; or words written before calls.
-        if (offered && (state.toolPlan[0]?.cut || typeof state.toolPlan[0]?.said === 'string')) {
-            const { cut, calls = [], ended = cut ? 'length' : 'stop', said = '' } = state.toolPlan.shift();
+        if (offered && (state.toolPlan[0]?.cut || typeof state.toolPlan[0]?.said === 'string' || state.toolPlan[0]?.thought)) {
+            const { cut, calls = [], ended = cut ? 'length' : 'stop', said = '', thought = '' } = state.toolPlan.shift();
             return {
                 abort() {},
                 async *[Symbol.asyncIterator]() {
+                    if (thought) yield { message: { role: 'assistant', content: '', thinking: thought } };
                     if (said) yield { message: { role: 'assistant', content: said } };
                     if (calls.length > 0) yield { message: { tool_calls: calls.map(([name, args]) => ({ function: { name, arguments: args } })) } };
                     if (cut) yield { message: { tool_cut: cut } };
@@ -3079,6 +3080,9 @@ describe('Chat endpoints', () => {
             const call = (name, args) => ({ function: { name, arguments: args } });
             // Ministral writes Mistral's form with no mark before it.
             expect(readTextCalls('calculator[ARGS]{"expression": "(48317 * 9264) - 1000003"}', tools)).toEqual({ calls: [call('calculator', { expression: '(48317 * 9264) - 1000003' })], text: '' });
+            // GPT-OSS writing its call as text, with or without its own marks (round 5).
+            expect(readTextCalls('commentary to=functions.calculator json{"expression": "2 + 2"}', tools)).toEqual({ calls: [call('calculator', { expression: '2 + 2' })], text: '' });
+            expect(readTextCalls('Working it out.<|start|>assistant<|channel|>commentary to=functions.calculator <|constrain|>json<|message|>{"expression": "2 + 2"}<|call|>', tools)).toEqual({ calls: [call('calculator', { expression: '2 + 2' })], text: 'Working it out.' });
             expect(readTextCalls('Let me ask.\nask_user[ARGS]{"question": "Which one?", "choices": ["A", "B"]}', tools)).toEqual({ calls: [call('ask_user', { question: 'Which one?', choices: ['A', 'B'] })], text: 'Let me ask.' });
             // Gemma 3 writes tags, each a little differently.
             expect(readTextCalls('<ask_user name="What operating system are you using?" choices="Windows, macOS, Other">', tools).calls).toEqual([call('ask_user', { question: 'What operating system are you using?', choices: ['Windows', 'macOS', 'Other'] })]);
@@ -4640,11 +4644,12 @@ Let me know if you have more questions!`];
                 expect(given[1]).toBe(`Anatomy, part 3 of ${parts.length}\n\n${parts[2].text}`);
                 expect(given[2]).toContain(parts.find((part) => part.title.startsWith('Craft rules')).text);
                 expect(events.at(-1).reply.steps.map((step) => step.input)).toEqual(['Anatomy', 'Anatomy, part 3', 'Anatomy, part Craft rules']);
-                // It is not sent whole from then on either: it stays on the list.
+                // It is not sent whole from then on either. Anatomy is a build skill, so once it is opened the chat is
+                // offered only its build list, without open_skill (study R8).
                 state.chatCalls.length = 0;
                 await send(chat.id, { content: 'and a valve' });
                 expect(JSON.stringify(state.chatCalls[0].messages)).not.toContain(parts[5].text.slice(0, 80).replace(/"/g, ''));
-                expect(state.chatCalls[0].tools.find((tool) => tool.function.name === 'open_skill').function.parameters.properties.skill.enum).toContain('Anatomy');
+                expect((state.chatCalls[0].tools || []).map((tool) => tool.function.name)).not.toContain('open_skill');
 
                 state.contextLength = 131072;
                 const roomy = await newChat({ model: 'qwen2.5-coder:7b', skills: ['anatomy-anatomy'], options: { num_ctx: 131072 } });
@@ -6352,6 +6357,92 @@ ${NOTHING_CAME}`);
             // Once read, the same call builds (this one finds nothing to build).
             expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built\./);
             expect(list.at(-1).reply.steps.map((step) => [step.tool, step.input])).toEqual([['Skill', 'Hairline Create'], ['Hairline build', 'Hairline Create']]);
+        });
+
+        test('study R7: thinking is set by the task when the chat sets none, and a person\'s own setting always wins', async () => {
+            expect(thinkFor('qwen3:14b', undefined, { plain: true })).toBe(false);
+            expect(thinkFor('gpt-oss:20b', undefined, { plain: true })).toBe('low');
+            expect(thinkFor('qwen3.5:9b', undefined, { plain: true })).toBe(true);
+            expect(thinkFor('gpt-oss:20b', undefined, { building: true })).toBe('high');
+            expect(thinkFor('qwen3:14b', undefined, { plain: true, building: true })).toBe(true);
+            expect(thinkFor('mistral-small:24b', undefined, {})).toBe(true);
+            expect(thinkFor('gpt-oss:20b', true, { plain: true })).toBe(true);
+            expect(thinkFor('qwen3:14b', false, { building: true })).toBe(false);
+            // Qwen 3 with thinking off gets its makers' non-thinking sampling; with thinking on, Ollama's own settings.
+            expect(samplingFor('qwen3:14b', false)).toEqual({ temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 });
+            expect(samplingFor('qwen3:14b', true)).toEqual({});
+            expect(samplingFor('qwen3.5:9b', false)).toEqual({});
+            expect(samplingFor('mistral-nemo:12b', false)).toEqual({ temperature: 0.3 });
+            expect(keepsThinking('gpt-oss:20b')).toBe(true);
+            expect(keepsThinking('qwen3:14b')).toBe(false);
+
+            state.thinkingModel = true;
+            state.models.push(installed('gpt-oss:20b', 13000), installed('qwen3:14b', 9000));
+            // A build turn on GPT-OSS thinks hard, and its thinking goes back with each of its calls in the same reply.
+            const oss = await newChat({ model: 'gpt-oss:20b', skills: ['components', 'hairline-hairline-create'] });
+            state.chatCalls.length = 0;
+            state.toolPlan = [{ thought: 'The figure needs a spring and a cap.', calls: [['open_skill', { skill: 'Hairline Create' }]] }, { thought: 'Now the sum.', calls: [['calculator', { expression: '2 + 2' }]] }];
+            state.chatReply = 'Done.';
+            await send(oss.id, { content: 'draw a spring' });
+            expect(state.chatCalls.slice(1).every((request) => request.think === 'high')).toBe(true);
+            const sent = state.chatCalls[2].messages.filter((message) => message.tool_calls);
+            expect(sent.map((message) => message.thinking)).toEqual(['The figure needs a spring and a cap.', 'Now the sum.']);
+            // Not for another family, and a person who turned thinking off is not overruled.
+            const qwen = await newChat({ model: 'qwen3:14b', options: { think: false } });
+            state.chatCalls.length = 0;
+            state.toolPlan = [{ thought: 'Hmm.', calls: [['calculator', { expression: '2 + 2' }]] }];
+            await send(qwen.id, { content: 'what is 2 + 2' });
+            expect(state.chatCalls[0].think).toBe(false);
+            expect(state.chatCalls[0].options).toMatchObject({ temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 });
+            expect(state.chatCalls[1].messages.find((message) => message.tool_calls).thinking).toBeUndefined();
+            const chosen = await newChat({ model: 'gpt-oss:20b', options: { think: true, temperature: 0.2 }, skills: ['components', 'hairline-hairline-create'] });
+            state.chatCalls.length = 0;
+            await send(chosen.id, { content: 'draw a spring' });
+            expect(state.chatCalls[0].think).toBe(true);
+            expect(state.chatCalls[0].options.temperature).toBe(0.2);
+            state.toolPlan = [];
+        });
+
+        test('study R8: once a build skill is opened, the chat is offered only its own functions and a few others, the same for every later step', async () => {
+            const hairline = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
+            expect(isBuildSkill(hairline)).toBe(true);
+            expect(isBuildSkill(SKILLS.find((skill) => skill.id === 'explainer-visual-explainer'))).toBe(false);
+            const tools = ['hairline_build', 'look_up_object', 'open_skill', 'ask_user', 'web_search', 'run_program', 'calculator', 'open_component', 'save_note'].map((fn) => ({ fn }));
+            expect(buildToolsOnly(tools, [hairline], 'draw a spring').map((tool) => tool.fn)).toEqual(['hairline_build', 'look_up_object', 'calculator', 'open_component']);
+            expect(buildToolsOnly(tools, [hairline], 'draw the newest iPhone, look it up online').map((tool) => tool.fn)).toContain('web_search');
+
+            const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+            state.toolsSeen = [];
+            state.toolPlan = [[['open_skill', { skill: 'Hairline Create' }]], [['calculator', { expression: '2 + 2' }]]];
+            state.chatReply = 'Done.';
+            await send(chat.id, { content: 'draw a spring' });
+            const names = (offered) => offered.map((tool) => tool.function.name);
+            expect(names(state.toolsSeen[0])).toEqual(expect.arrayContaining(['open_skill', 'ask_user', 'save_note', 'date_time']));
+            const narrow = names(state.toolsSeen[1]);
+            expect(narrow).toEqual(expect.arrayContaining(['open_component', 'open_skill_file', 'hairline_build', 'look_up_object', 'calculator', 'save_to_files']));
+            for (const hidden of ['open_skill', 'find_skill', 'ask_user', 'save_note', 'compress_context', 'list_my_files', 'read_my_file', 'date_time', 'read_web_page', 'run_program']) expect(narrow).not.toContain(hidden);
+            // Fixed once: every later step, and the next message from its first step, are offered the same list.
+            expect(names(state.toolsSeen[2])).toEqual(narrow);
+            state.toolsSeen = [];
+            await send(chat.id, { content: 'make it bigger' });
+            expect(names(state.toolsSeen[0])).toEqual(narrow);
+        });
+
+        test('a component page asked for again in the same reply is answered with a short note, not the page', async () => {
+            const page = (name) => COMPONENT_PAGES.find((one) => one.name === name).text;
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['open_component', { component: 'Badge' }]], [['open_component', { component: 'badge' }]], [['open_component', { component: 'Badge, Card' }]]];
+            state.chatReply = 'Done.';
+            await send(chat.id, { content: 'draw a badge' });
+            expect(unreminded(state.chatCalls[1].messages.at(-1).content)).toBe(page('Badge'));
+            expect(unreminded(state.chatCalls[2].messages.at(-1).content)).toBe('Badge: its page is already above in this reply. Write the component now in a ```component fence.');
+            expect(unreminded(state.chatCalls[3].messages.at(-1).content)).toBe(`${page('Card')}\n\nBadge: its page is already above in this reply. Write the component now in a \`\`\`component fence.`);
+            // A new reply gives the page again.
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['open_component', { component: 'Badge' }]]];
+            await send(chat.id, { content: 'another badge' });
+            expect(unreminded(state.chatCalls[1].messages.at(-1).content)).toBe(page('Badge'));
         });
 
         test('a build that is a skill example renamed is sent back once without running, then runs if sent again', async () => {
