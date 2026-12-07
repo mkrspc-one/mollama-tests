@@ -28,6 +28,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND } from '../../server/controllers/ai.controller.js';
+import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -8615,6 +8616,30 @@ ${NOTHING_CAME}`);
             expect((await get(`/arena/projects/${made.id}/runs`)).data.runs).toHaveLength(1);
         });
 
+        test('the master and a group\'s manager review with the scores of the plan\'s models; a plain reviewer does not', async () => {
+            await testStartup.loginAsUser('admin');
+            const plan = `<Flow>\n  <Group id="g" label="Research" />\n  <Node id="find" label="Find sources" role="researcher" device="${device}" model="${MODEL}" group="g" />\n  <Node id="lead" label="Lead the research" role="manager" device="${device}" model="custom-thing:latest" group="g" />\n  <Node id="write" label="Write it up" role="writer" device="${device}" model="custom-thing:latest" />\n  <Node id="check" label="Check the facts" role="fact-checker" device="${device}" model="${MODEL}" />\n  <Edge source="find" target="write" />\n  <Edge source="write" target="check" />\n  <Node id="sum" label="Sum it up" role="writer" device="${device}" model="${MODEL}" />\n  <Edge source="check" target="sum" />\n</Flow>`;
+            const systems = {};
+            state.answerFor = (request) => {
+                const last = lastOf(request);
+                if (last.startsWith('REVIEW.')) {
+                    const id = last.match(/STEP "([^"]+)"/)[1];
+                    systems[id] = String(request.messages[0]?.content || '');
+                    return verdict(id, 'accept', 'Good.');
+                }
+                if (last.startsWith('ALL STEPS ARE DONE')) return 'The answer.';
+                return 'Some work.';
+            };
+            const made = await project(plan);
+            const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+            expect(run.status).toBe('done');
+            // find is reviewed by its manager, write by the fact-checker, sum by the master.
+            expect(systems.find).toContain('MODEL SCORES of these models');
+            expect(systems.find).toMatch(/qwen2\.5-coder:7b ~\d+/);
+            expect(systems.write).not.toContain('MODEL SCORES');
+            expect(systems.sum).toContain('MODEL SCORES of these models');
+        });
+
         test('a reviewer step connected after a step reviews it instead of the master, and a group\'s manager reviews its own steps', async () => {
             await testStartup.loginAsUser('admin');
             const plan = `<Flow>\n  <Group id="g" label="Research" />\n  <Node id="find" label="Find sources" role="researcher" device="${device}" model="${MODEL}" group="g" />\n  <Node id="lead" label="Lead the research" role="manager" device="${device}" model="${MODEL}" group="g" />\n  <Node id="write" label="Write it up" role="writer" device="${device}" model="${MODEL}" />\n  <Node id="check" label="Check the facts" role="fact-checker" device="${device}" model="${MODEL}" />\n  <Edge source="find" target="write" />\n  <Edge source="write" target="check" />\n</Flow>`;
@@ -10023,6 +10048,10 @@ describe('Linked devices', () => {
         expect(stateOf('qwen3.5:27b')).toMatchObject({ state: 'card', part: 'text', source: 'Qwen/Qwen3.5-27B' });
         expect(stateOf('mystery:7b')).toMatchObject({ state: 'origin', reason: expect.stringContaining('could not find where this model') });
         expect(stateOf('nomic-embed-text:latest')).toMatchObject({ state: 'other', reason: expect.stringContaining('does not chat') });
+        // Stage 6B's scores beside each chat model: measured, or estimated from its family and size and marked so.
+        expect(stateOf('llama3.2:3b').scores).toMatchObject({ estimated: false, overall: expect.any(Number), kinds: expect.objectContaining({ people: expect.any(Number) }) });
+        expect(stateOf('mystery:7b').scores).toMatchObject({ estimated: true, from: expect.any(Array) });
+        expect(stateOf('nomic-embed-text:latest').scores).toBeNull();
         app.tags = null;
         app.info = null;
         // A model that trains on the card still needs the memory to be made into one file at the end.
@@ -13396,5 +13425,108 @@ describe('Cloud models', () => {
         expect(moved.model).toBe('moonshotai/Kimi-K2.5');
         expect(moved.device).toBe((await Provider.findOne({ owner: testStartup.admin.id, kind: 'cloud' })).id);
         await old.deleteOne();
+    });
+});
+
+describe('Model scores', () => {
+    const FILE = {
+        kinds: { skills: 'skills', functions: 'functions', people: 'people', builds: 'builds', reviewing: 'reviewing' },
+        billions: { 'odd-one': 30 },
+        models: {
+            'alpha:8b': { family: 'alpha', billions: 8, measured: true, kinds: { skills: { score: 90, date: '2026-12-02' }, functions: { score: 40 }, people: { score: 80 }, builds: { score: 20 } }, rounds: [5, 6], overall: 70 },
+            'alpha:14b': { family: 'alpha', billions: 14, measured: true, kinds: { skills: { score: 70 }, functions: { score: 100 }, people: { score: 60 }, reviewing: { score: 100 } }, overall: 77 },
+            'beta:12b': { family: 'beta', billions: 12, measured: true, kinds: { skills: { score: 30 }, functions: { score: 90 }, people: { score: 90 }, builds: { score: 80 } }, overall: 70 },
+            'odd-one': { family: 'oddone', billions: 30, measured: true, kinds: { skills: { score: 50 } }, overall: 50 }
+        },
+        estimated: { 'alpha:4b': { family: 'alpha', billions: 4, estimated: true, how: 'near', from: ['alpha:8b'], kinds: { skills: { score: 85 } } } }
+    };
+    beforeAll(() => setModelScores(FILE));
+    afterAll(() => setModelScores(null));
+
+    test('a measured model is read as it is; :latest and case do not matter', () => {
+        expect(modelScore('Alpha:8B')).toMatchObject({ name: 'alpha:8b', estimated: false, kinds: { skills: { score: 90 } } });
+        expect(modelScore('odd-one:latest')).toMatchObject({ estimated: false, billions: 30 });
+        expect(modelScore('alpha:4b')).toMatchObject({ estimated: true, from: ['alpha:8b'] });
+    });
+
+    test('a model never measured is estimated from its family, nearer sizes counting more, and a smaller one scores less', () => {
+        const guess = estimateScore('alpha:10b');
+        expect(guess).toMatchObject({ estimated: true, how: 'near', from: ['alpha:8b', 'alpha:14b'], billions: 10 });
+        // 8b is nearer to 10b than 14b, so skills lands nearer 90 than 70.
+        expect(guess.kinds.skills.score).toBeGreaterThan(80);
+        expect(guess.kinds.skills.score).toBeLessThan(90);
+        // Half the size of the smallest it is estimated from: five points less.
+        expect(estimateScore('alpha:4b').kinds.skills.score).toBe(Math.round((90 * (1 / 2) + 70 * (1 / (1 + Math.log2(14 / 4)))) / (1 / 2 + 1 / (1 + Math.log2(14 / 4))) - 5));
+        // No family: models within half to twice the size; nothing near at all: every model.
+        expect(estimateScore('gamma:10b')).toMatchObject({ how: 'size', from: ['alpha:8b', 'alpha:14b', 'beta:12b'] });
+        expect(estimateScore('gamma')).toMatchObject({ how: 'any' });
+        // The size can come from the model's own parameter count.
+        expect(estimateScore('gamma', 12e9)).toMatchObject({ how: 'size', billions: 12 });
+    });
+
+    test('the Models page gets an overall score, each kind and whether it was estimated', () => {
+        // Reviewing was not measured on alpha:8b: it is estimated from alpha:14b, a little less for being smaller.
+        expect(shortScores('alpha:8b')).toEqual({ overall: 70, estimated: false, from: [], kinds: { skills: 90, functions: 40, people: 80, builds: 20, reviewing: 96 }, guessed: ['reviewing'], date: '2026-12-02', rounds: [5, 6] });
+        expect(shortScores('gamma:12b')).toMatchObject({ estimated: true, from: expect.arrayContaining(['beta:12b']) });
+    });
+
+    test('the master\'s table holds only the models named, best first for each kind, within its budget', () => {
+        const table = scoresTable(['alpha:8b', 'beta:12b', 'alpha:4b']);
+        expect(table).toContain('MODEL SCORES of these models');
+        expect(table).toContain('- using skills: alpha:8b 90, alpha:4b ~85, beta:12b 30');
+        expect(table).toContain('- calling functions: beta:12b 90, alpha:8b 40');
+        expect(table).not.toContain('alpha:14b');
+        // A kind only one model has is left out; one model alone gets no table.
+        expect(table).not.toContain('reviewing');
+        expect(scoresTable(['alpha:8b'])).toBe('');
+        expect(scoresTable(['alpha:8b', 'beta:12b'], 300).length).toBeLessThanOrEqual(300);
+        expect(scoresTable(['alpha:8b', 'beta:12b'], 300)).toContain('using skills');
+        expect(scoresTable(['alpha:8b', 'beta:12b'], 300)).not.toContain('building figures');
+    });
+
+    test('the plan checker warns of a step whose model scores low for its work, naming a better one in reach', () => {
+        expect(stepKinds({ acts: 'worker', skills: ['hairline-hairline-create', 'marketing-copywriting'], tools: ['t1'], permissions: [] })).toEqual(['builds', 'skills', 'functions']);
+        expect(stepKinds({ acts: 'manager', skills: ['x'] })).toEqual(['reviewing']);
+        expect(stepKinds({ acts: 'worker', skills: [], tools: [], permissions: ['act'] })).toEqual(['functions']);
+        const warnings = arenaScoreWarnings([
+            { id: 'a', acts: 'worker', model: 'beta:12b', skills: ['marketing-copywriting'], tools: [], permissions: [] },
+            { id: 'b', acts: 'worker', model: 'alpha:8b', skills: ['cadsmith-make-model'], tools: [], permissions: ['act'] },
+            { id: 'c', acts: 'worker', model: 'alpha:8b', skills: ['marketing-copywriting'], tools: [], permissions: [] },
+            { id: 'd', acts: 'checkpoint', model: '', skills: [], tools: [], permissions: [] }
+        ], ['alpha:14b']);
+        expect(warnings.a).toEqual(['beta:12b scores 30 of 100 for using skills in Mollama\'s benchmarks. alpha:8b scores 90.']);
+        expect(warnings.b).toEqual([
+            'alpha:8b scores 20 of 100 for building figures and 3D models in Mollama\'s benchmarks. beta:12b scores 80.',
+            'alpha:8b scores 40 of 100 for calling functions in Mollama\'s benchmarks. alpha:14b scores 100.'
+        ]);
+        expect(warnings.c).toBeUndefined();
+        expect(warnings.d).toBeUndefined();
+        // An estimated score says so.
+        // An estimated score says so, and with nothing better in reach the warning says that too.
+        expect(arenaScoreWarnings([{ id: 'e', acts: 'worker', model: 'beta:6b', skills: ['x'], tools: [], permissions: [] }]).e[0]).toBe('beta:6b scores 25 of 100 for using skills (estimated) in Mollama\'s benchmarks. None of your other models scores clearly better.');
+    });
+
+    test('POST /models/scores gives each model\'s scores, the table and the warnings', async () => {
+        await testStartup.loginAsUser('user');
+        const response = await client.post('/api/v1/models/scores', { models: ['alpha:8b', 'beta:12b'], steps: [{ id: 'a', acts: 'worker', model: 'beta:12b', skills: ['copy'], tools: [], permissions: [] }] });
+        expect(response.status).toBe(200);
+        expect(response.data.scores['alpha:8b']).toMatchObject({ overall: 70, estimated: false });
+        expect(response.data.table).toContain('alpha:8b 90');
+        expect(response.data.warnings.a[0]).toContain('beta:12b scores 30');
+        expect((await client.post('/api/v1/models/scores', { models: 'no' }, { validateStatus: () => true })).status).toBe(400);
+    });
+
+    test('the committed scores file has every round\'s models with their kinds, and estimates marked', () => {
+        setModelScores(null);
+        try {
+            const file = JSON.parse(fs.readFileSync(MODEL_SCORES_FILE, 'utf8'));
+            expect(Object.keys(file.kinds)).toEqual(expect.arrayContaining(['skills', 'functions', 'instructions', 'people', 'explaining', 'builds', 'planning', 'reviewing']));
+            expect(Object.keys(file.models).length).toBeGreaterThanOrEqual(22);
+            for (const one of Object.values(file.models)) expect(Object.values(one.kinds).every((kind) => Number.isFinite(kind.score) && kind.score >= 0 && kind.score <= 100)).toBe(true);
+            expect(Object.values(file.estimated).every((one) => one.estimated && one.from.length > 0)).toBe(true);
+            expect(modelScore('qwen3:8b')).toMatchObject({ estimated: false, public: { round: 1 } });
+        } finally {
+            setModelScores(FILE);
+        }
     });
 });
