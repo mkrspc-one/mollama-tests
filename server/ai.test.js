@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, closestExample, indentFault, tidyExports } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -6338,20 +6338,36 @@ ${NOTHING_CAME}`);
             const { events: list } = await send(chat.id, { content: 'draw a spring' });
             const opened = state.chatCalls[1].messages.at(-1).content;
             expect(opened).toMatch(/^hairline_build was not run: the Hairline Create skill had not been read in this chat\. Here it is\. Work by it, then call hairline_build again\.\n\nSKILL: Hairline Create/);
-            // The skill comes with its index of worked figures and the smallest of them, to start from.
+            // The skill comes with its index of worked figures and one small one, said to show the calls, not the object.
             expect(opened).toContain('examples/README.md:');
-            expect(opened).toContain('examples/spring-button.js (a complete example that passes every check: start from it and change only what your request needs):');
-            // Of a library of examples, the one nearest the request is sent; none near, the skill's usual one.
+            expect(opened).toContain('examples/spring-button.js (shows how a script is written; it is not the object you were asked for: build the parts of that object):');
+            // A build that is an example with little changed is caught, unless the request names the example's own object.
             const hairlineSkill = SKILLS.find((skill) => skill.id === 'hairline-hairline-create');
-            expect(closestExample(hairlineSkill, 'Draw a seesaw with a weight on each end.', 'examples/spring-button.js')).toBe('examples/lever.js');
-            expect(closestExample(hairlineSkill, 'Draw two cogs turning.', 'examples/spring-button.js')).toBe('examples/gears.js');
-            expect(closestExample(hairlineSkill, 'Draw a teapot.', 'examples/spring-button.js')).toBe('examples/spring-button.js');
-            const cadSkill = SKILLS.find((skill) => skill.id === 'cadsmith-make-model');
-            expect(closestExample(cadSkill, 'Make a 3D model of a pipe clamp for a 25 mm pipe with a screw hole in each ear.', 'examples/bracket.py')).toBe('examples/everyday/pipe-clamp.py');
-            expect(closestExample(cadSkill, 'Make an M8 hex nut.', 'examples/bracket.py')).toBe('examples/fasteners/hex-nut.py');
+            const lever = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/lever.js', import.meta.url), 'utf8');
+            const renamed = lever.replace(/lever/g, 'door').replace(/plank/g, 'panel');
+            expect(copiedExample(hairlineSkill, renamed, 'Draw a door swinging open on its hinge.')).toMatchObject({ file: 'examples/lever.js' });
+            expect(copiedExample(hairlineSkill, renamed, 'Draw a lever lifting a block.')).toBeNull();
+            const spring = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/spring-button.js', import.meta.url), 'utf8');
+            expect(copiedExample(hairlineSkill, spring.split('\n').slice(0, 6).join('\n'), 'Draw a door.')).toBeNull();
             // Once read, the same call builds (this one finds nothing to build).
             expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built\./);
             expect(list.at(-1).reply.steps.map((step) => [step.tool, step.input])).toEqual([['Skill', 'Hairline Create'], ['Hairline build', 'Hairline Create']]);
+        });
+
+        test('a build that is a skill example renamed is sent back once without running, then runs if sent again', async () => {
+            const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'hairline-hairline-create'] });
+            const lever = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/lever.js', import.meta.url), 'utf8');
+            const renamed = lever.replace(/lever/g, 'door').replace(/plank/g, 'panel');
+            state.chatCalls.length = 0;
+            state.toolPlan = [[['open_skill', { skill: 'Hairline Create' }]], [['hairline_build', { code: renamed }]], [['hairline_build', { code: `${renamed}\n` }]]];
+            state.chatReply = 'Done.';
+            setBuildPlans(true);
+            for (const step of [1, 2]) state.toolPlan[step][0][1].parts = 'door panel: 120 × 10 × 5, turns about the pivot';
+            const { events: list } = await send(chat.id, { content: 'Draw an isometric figure of a door swinging open on its hinge.' }).finally(() => setBuildPlans());
+            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built: \d+% of this script's lines are examples\/lever\.js as it is\./);
+            expect(state.chatCalls[3].messages.at(-1).content).not.toMatch(/^Nothing was built: \d+%/);
+            expect(list.at(-1).reply.steps[1].failed).toBe('failed');
+            state.toolPlan = [];
         });
 
         test('what a skill does with a command, Mollama does itself: the Hairline build shows the figure in the chat', async () => {
@@ -6370,7 +6386,7 @@ ${NOTHING_CAME}`);
             // The function stands in for the skill's own build command, and says so.
             const builder = state.chatCalls[0].tools.find((tool) => tool.function.name === 'hairline_build');
             expect(builder.function.description).toMatch(/^Does what `node build\.mjs <name>\.js` and `node validate\.mjs` do in the Hairline skill, without Node/);
-            expect(Object.keys(builder.function.parameters.properties)).toEqual(['code', 'unfinished']);
+            expect(Object.keys(builder.function.parameters.properties)).toEqual(['code', 'unfinished', 'parts']);
 
             // A file can be read only as far as the instructions ask: here the engine's index, not the code under it.
             const head = state.chatCalls[1].messages.at(-1).content;
@@ -6732,6 +6748,26 @@ ${NOTHING_CAME}`);
                 };
                 const built = ['cad-preview.obj', 'output/bracket.py', 'output/bracket.step', 'output/bracket.stl'];
 
+                // With plans on: the first build is asked what it builds; a part of the plan with nothing named for it in
+                // the script is said once; the model's size and pieces are measured against the plan; and the views of it
+                // come back as text, and as a picture to a model that can see.
+                setBuildPlans(true);
+                try {
+                    const planned = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model'] });
+                    const clamp = 'from build123d import *\n# band around the pipe\nband = Box(40, 15, 3)\nresult = band\nexport_step(result, "./output/clamp.step")\nexport_stl(result, "./output/clamp.stl")';
+                    outs.push({ out: facts([{ file: 'clamp.stl', triangles: 12, bodies: 2, size: [40, 15, 3], watertight: true, volume: 1800 }], { views: 'Front, seen from -y (x across, z up):\n####' }), files: ['cad-preview.obj', 'cad-views.png', 'output/clamp.py', 'output/clamp.step', 'output/clamp.stl'] });
+                    const asked = await turn(planned, [['cad_build', { code: clamp, name: 'clamp' }], ['cad_build', { code: clamp, name: 'clamp', parts: 'band: half ring, 31 across, 3 thick\near: 10 × 15 × 3, each side, with a bolt hole', size: '62 × 15 × 19', pieces: 1 }], ['cad_build', { code: `${clamp}\n# ear`, name: 'clamp' }]]);
+                    expect(asked.told[0]).toMatch(/^Nothing was built yet: first say what you are building\./);
+                    expect(asked.told[1]).toMatch(/^Nothing was built: your plan names "ear", but nothing in the script is named for it\./);
+                    expect(asked.told[2]).toMatch(/^Not shown yet\. 2 to fix in clamp:\nIt measures 40 × 15 × 3 but the plan says about 62 × 15 × 19/);
+                    expect(asked.told[2]).toContain('It is 2 separate pieces, but the plan says one: parts that should be joined do not touch');
+                    expect(asked.told[2]).toContain('What it looks like (# nearest, + middle, . farthest');
+                    expect(asked.told[2]).toContain('Front, seen from -y (x across, z up):\n####');
+                    expect(asked.told[2]).toContain('This model cannot see pictures, so they were not sent.');
+                } finally {
+                    setBuildPlans();
+                }
+
                 // Two CadSmith skills on: their shared functions are offered once each.
                 const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model', 'cadsmith-edit-model'] });
                 outs.push({ out: `bracket volume 25859.4\n${facts([solid])}`, files: built });
@@ -6740,7 +6776,7 @@ ${NOTHING_CAME}`);
                 expect(first.tools).toEqual(expect.arrayContaining(['cad_change', 'cad_export']));
                 // The script goes to the chat's own computer under its name, with the driver that runs and measures it.
                 expect(uploads.find((one) => one.where === '/root/work/bracket.py').data).toBe(script + '\n');
-                const driver = uploads.find((one) => one.where === '/root/job/main.py').data;
+                const driver = uploads.filter((one) => one.where === '/root/job/main.py').at(-1).data;
                 expect(driver).toContain('NAME = "bracket"');
                 expect(driver).toContain('MODE = "model"');
                 expect(driver).toContain('runpy.run_path(src, run_name=\'__main__\')');
@@ -6757,7 +6793,8 @@ ${NOTHING_CAME}`);
                 expect(mended.told[1]).toMatch(/^Built bracket and showed it .*\n\nbracket\.stl: 1 body, 80 × 50 × 36/);
                 expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('width = 50');
                 expect(mended.reply.match(/<Model3D /g)).toHaveLength(1);
-                expect(made).toHaveLength(1);
+                // The planned chat above has a computer of its own.
+                expect(made).toHaveLength(2);
 
                 // A model with open edges goes back once with its measurements, and is shown the second time.
                 const open = { ...solid, watertight: false, volume: null, bodies: 2 };
@@ -6932,6 +6969,48 @@ ${NOTHING_CAME}`);
                 setToolCallLimit(null);
             }
         });
+
+        test('look_up_object reads the object\'s article and photograph, the photograph only for a model that can see', async () => {
+            const asked = [];
+            const before = setRemoteTransport({
+                lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+                request: async (url) => {
+                    asked.push(url.href);
+                    if (url.hostname === 'upload.wikimedia.org') return { status: 200, headers: { 'content-type': 'image/jpeg' }, stream: Readable.from([Buffer.from('jpeg bytes')]) };
+                    const body = url.searchParams.get('list') === 'search' ? { query: { search: [{ title: 'Pipe wrench' }] } }
+                        : { query: { pages: [{ title: 'Pipe wrench', extract: 'A pipe wrench is an adjustable wrench.\n\n== History ==\nPatented in 1869.\n\n== Design ==\nIt has a hook jaw and a heel jaw on a handle, set by a knurled nut.', thumbnail: { source: 'https://upload.wikimedia.org/x/pipe.jpg' } }] } };
+                    return { status: 200, headers: { 'content-type': 'application/json' }, stream: Readable.from([Buffer.from(JSON.stringify(body))]) };
+                }
+            });
+            const look = async () => {
+                const chat = await newChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model'] });
+                state.chatCalls.length = 0;
+                state.toolPlan = [[['look_up_object', { name: 'pipe wrench' }]]];
+                await send(chat.id, { content: 'make a pipe wrench' });
+                return { tools: state.chatCalls[0].tools.map((tool) => tool.function.name), told: state.chatCalls[1].messages.at(-1) };
+            };
+            try {
+                const blind = await look();
+                expect(blind.tools).toContain('look_up_object');
+                expect(new URL(asked[0]).searchParams.get('srsearch')).toBe('pipe wrench');
+                expect(blind.told.content).toMatch(/^Pipe wrench \(Wikipedia, https:\/\/en\.wikipedia\.org\/wiki\/Pipe_wrench\):\n\nA pipe wrench is an adjustable wrench\.\n\nDesign:\nIt has a hook jaw and a heel jaw on a handle, set by a knurled nut\.\n\nA photograph of it is attached/);
+                expect(blind.told.content).not.toContain('Patented');
+                expect(blind.told.content).toContain('Now plan before you build');
+                expect(blind.told.content).toContain('This model cannot see pictures, so they were not sent.');
+                expect(blind.told.images).toBeUndefined();
+                state.vision = true;
+                const seeing = await look();
+                expect(seeing.told.images).toEqual([Buffer.from('jpeg bytes').toString('base64')]);
+            } finally {
+                state.vision = false;
+                setRemoteTransport(before);
+            }
+            expect(objectText('Intro.\n\n== See also ==\nOther.\n\n== Construction ==\nTwo jaws.')).toBe('Intro.\n\nConstruction:\nTwo jaws.');
+            expect(partsMissing(['hook jaw: 30 long', 'adjusting nut: knurled', 'spring clip'], 'jaw = Box(1, 2, 3)')).toEqual(['adjusting nut', 'spring clip']);
+            expect(planSize('70 x 80 × 120 mm')).toEqual([70, 80, 120]);
+            expect(sizeFault([80, 70, 118], [70, 80, 120])).toBeNull();
+        });
+
 
         test('the Algorithmic Art build fills the skill\'s viewer template, checks the sketch in a browser when it can, and shows the page', async () => {
             const sketch = 'let params = { seed: 12345, count: 900, colorPalette: ["#d97757"] };\nfunction setup() { createCanvas(800, 800); initializeSystem(); }\nfunction initializeSystem() { background(250); }\nfunction draw() { for (let i = 0; i < params.count; i++) point(random(width), random(height)); }';
