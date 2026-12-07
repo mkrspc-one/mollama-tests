@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
 // their reminders.
@@ -6304,10 +6304,11 @@ ${NOTHING_CAME}`);
             state.toolPlan = [[['hairline_build', { code: wrong }]], [['hairline_change', { change: [{ find: 'setTimeout(() => {}, 10);', replace: '' }, { find: 'const tint = "#ff0000";', replace: '' }] }]]];
             const mended = await send(chat.id, { content: 'draw it again' });
             const told = state.chatCalls[1].messages.at(-1).content;
-            expect(told).toMatch(/^Not shown yet\. 2 to fix in hairline-riffle\.html:\npaint: rule 04\. /);
+            expect(told).toMatch(/^FAILED \(attempt 1 of 8\): paint: rule 04\. /);
             expect(told).toContain('\nclock: rule 07. The figure runs a clock of its own.');
             // It is told to send only what changes, and, not having read it, what a figure may call.
-            expect(told).toContain('Mend these with hairline_change, sending only the lines that change.\n\nWhat a figure may call, from kernel.js (nothing else exists):\n/* hairline kernel sha256:');
+            expect(told).toContain('\nNEXT: Mend it with hairline_change: send only the lines that change, giving their numbers in lines.\n');
+            expect(told).toContain('\n\nWhat a figure may call, from kernel.js (nothing else exists):\n/* hairline kernel sha256:');
             expect(told).toContain('Cam(azDeg, k, S)');
             expect(told).not.toContain('var HL');
             expect(state.chatCalls[2].messages.at(-1).content).toMatch(/validate: ok/);
@@ -6350,7 +6351,7 @@ ${NOTHING_CAME}`);
             const spring = fs.readFileSync(new URL('../../server/instructions/library/hairline/hairline-hairline-create/examples/spring-button.js', import.meta.url), 'utf8');
             expect(copiedExample(hairlineSkill, spring.split('\n').slice(0, 6).join('\n'), 'Draw a door.')).toBeNull();
             // Once read, the same call builds (this one finds nothing to build).
-            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Nothing was built\./);
+            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^FAILED \(attempt 1 of 8\): A figure file ends with hairline\(/);
             expect(list.at(-1).reply.steps.map((step) => [step.tool, step.input])).toEqual([['Skill', 'Hairline Create'], ['Hairline build', 'Hairline Create']]);
         });
 
@@ -6450,7 +6451,7 @@ ${NOTHING_CAME}`);
 
             // The figure is put on the skill's own page and shown in the reply; a file that is not a figure builds nothing.
             expect(state.chatCalls[2].messages.at(-1)).toMatchObject({ role: 'tool', content: 'Built hairline-terrain.html and showed it to the user in the chat. validate: ok, the figure passes the static checks. It was not opened in a browser here. You cannot see the page from here, so the look has not been done.' });
-            expect(state.chatCalls[3].messages.at(-1).content).toMatch(/^Nothing was built\. A figure file ends with hairline\(/);
+            expect(state.chatCalls[3].messages.at(-1).content).toMatch(/^FAILED \(attempt 1 of 8\): A figure file ends with hairline\(/);
             const reply = list.at(-1).reply;
             expect(reply.content).toContain(['```component', '<Frame template="hairline-hairline-create/bench.html" height="640px" title="Hairline terrain" palette="ground:background, ink:text, muted:text 65%, line:border, hairline-plate:background, hairline-hi:text, hairline-edge:text 55%, hairline-mid:text 32%, hairline-lo:border">', '<Part name="KERNEL" file="hairline-hairline-create/kernel.js" />', '<Part name="FIGURE">', terrain, '</Part>', '</Frame>', '```'].join('\n'));
             expect(reply.content.match(/<Frame /g)).toHaveLength(1);
@@ -6523,7 +6524,7 @@ ${NOTHING_CAME}`);
                 expect(job).toContain('node /root/skills/hairline-create/build.mjs figure.js page.html');
                 expect(job).toContain('node /root/skills/hairline-create/validate.mjs page.html');
                 expect(ended).toEqual(['sbx-hairline']);
-                expect(told).toMatch(/^Not shown yet\. 1 to fix in hairline-riffle\.html:\nspin: said by the kit in the sandbox only\.\nMend these with hairline_change, sending only the lines that change\.\n\nWhat a figure may call/);
+                expect(told).toMatch(/^FAILED \(attempt 1 of 8\): spin: said by the kit in the sandbox only\.\nWHERE: the error names no line\.\nNEXT: Mend it with hairline_change: send only the lines that change, giving their numbers in lines\.\n\nAlso:\nWhat a figure may call/);
 
                 // A page validate passes is shown.
                 mode = 'clean';
@@ -6540,7 +6541,10 @@ ${NOTHING_CAME}`);
                 state.chatCalls.length = 0;
                 state.toolPlan = [1, 2, 3].map(() => [['hairline_build', { code: `${riffle}\n// ${state.toolPlan.length}${Math.random()}` }]]);
                 const { events } = await send(chat.id, { content: 'draw it' });
-                expect(state.chatCalls[3].messages.at(-1).content).toMatch(/^Not shown yet\. 1 to fix in hairline-riffle\.html:\nrun: the figure fails when it is opened in a browser: Uncaught TypeError: topY\.set is not a function/);
+                expect(state.chatCalls[3].messages.at(-1).content).toMatch(/^FAILED \(attempt 3 of 8\): run: the figure fails when it is opened in a browser: Uncaught TypeError: topY\.set is not a function/);
+                // A figure still broken after three builds is sent back to its own plan, not to an example.
+                expect(state.chatCalls[3].messages.at(-1).content).toContain('\nNEXT: This is build 3 that does not work. Stop mending it: call hairline_build again with the whole figure written fresh from your plan, every part of it.\n');
+                expect(state.chatCalls[3].messages.at(-1).content).not.toMatch(/closest figure|examples\/README\.md/);
                 expect(events.at(-1).reply.content).not.toContain('<Frame ');
                 expect(events.at(-1).reply.content).toContain('_The figure “riffle” is not shown: it did not work when it was opened._');
                 probe = null;
@@ -6549,7 +6553,7 @@ ${NOTHING_CAME}`);
                 for (const which of ['down', 'slow']) {
                     mode = which;
                     const local = await build(wrong);
-                    expect(local).toMatch(/^Not shown yet\. 1 to fix/);
+                    expect(local).toMatch(/^FAILED \(attempt 1 of 8\): /);
                     expect(local).toMatch(/clock: rule 07/);
                     expect(local).not.toMatch(/said by the kit in the sandbox only/);
                 }
@@ -6626,14 +6630,14 @@ ${NOTHING_CAME}`);
                 // A figure drawn without the kit is not run at all.
                 const sent = uploads.length;
                 const flat = await turn([['anatomy_build', { code: 'import fs from "node:fs";\nfs.writeFileSync("page.html", "<svg></svg>");' }]]);
-                expect(flat.told[0]).toMatch(/^Nothing was built\. An Anatomy figure is drawn with the skill's kit\./);
+                expect(flat.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): An Anatomy figure is drawn with the skill's kit\./);
                 expect(uploads).toHaveLength(sent);
 
                 // A script that fails says where, without the sandbox's own paths, and what the kit has; it is mended
                 // by sending only what changes, and the mended script is what runs.
                 outs.push({ exit: 3, out: 'BUILD 1\nfile:///root/skills/anatomy/examples/figure/build.mjs:62\n  out.push(S(k.slab(PLATE)));\n\nTypeError: k.slab is not a function\n    at plate (file:///root/skills/anatomy/examples/figure/build.mjs:62:16)\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n\nNode.js v22.11.0\n' });
                 const mended = await turn([['anatomy_build', { code: example }], ['anatomy_change', { change: [{ find: 'const WIDTH = 600;', replace: 'const WIDTH = 640;' }] }]]);
-                expect(mended.told[0]).toMatch(/^Nothing was shown: the build script failed\.\nbuild\.mjs:62\n {2}out\.push\(S\(k\.slab\(PLATE\)\)\);\n\nTypeError: k\.slab is not a function\n {4}at plate \(build\.mjs:62:16\)\nMend it with anatomy_change, sending only the lines that change\./);
+                expect(mended.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): TypeError: k\.slab is not a function\nWHERE: [^]*\nNEXT: Mend it with anatomy_change[^]*\nAlso:\nbuild\.mjs:62\n {2}out\.push\(S\(k\.slab\(PLATE\)\)\);\n\n {4}at plate \(build\.mjs:62:16\)\n/);
                 expect(mended.told[0]).toContain('k.slab does not exist. Use slabOf');
                 expect(mended.told[0]).toContain('slabOf');
                 expect(mended.told[0]).not.toMatch(/ModuleJob|Node\.js v/);
@@ -6655,7 +6659,7 @@ ${NOTHING_CAME}`);
                 expect(names.told[0]).toMatch(/All that kit\/iso-kit\.mjs exports \(nothing else is in it\): [\s\S]*solidSvg\(paths, \{ tone = "hi"/);
                 expect(names.told[1]).not.toContain('All that kit');
                 // Every failed script is told where: the lines its error names and the lines that hold the name.
-                expect(names.told[0]).toMatch(/Where that is in what you sent \(line: text\):\n {3}1: import \* as k[^\n]*\n {3}2: const base = k\.box\(\[40, 20, 8\]\);/);
+                expect(names.told[0]).toMatch(/\nWHERE: the lines it names, as they are now:\n {3}1: import \* as k[^\n]*\n {3}2: const base = k\.box\(\[40, 20, 8\]\);/);
                 // A function called wrongly is given with its arguments and without the whole list, and so is one on the
                 // line a value that is not a number came from.
                 expect(kitHelp('import * as k from "../../kit/iso-kit.mjs";\nk.slabOf([1, 2], 3);', 'TypeError: x\n    at cameraOf (kit/iso-kit.mjs:7:1)\n    at build.mjs:2:3')).toBe('\n\nHow to call them:\n- slabOf(plan, z, h, P, steps = 8, bevel = 0): A rounded box.\n- cameraOf(P): The raw sines and cosines.\nA plan is { x, y, w, d, r }, a point is [x, y, z], a floor point is [x, y] and P is what fitProjection returns.');
@@ -6667,11 +6671,11 @@ ${NOTHING_CAME}`);
                 // A page that fails in the browser is told what the mistake means and where the name is in the script.
                 outs.push({ out: 'PAGE dial-indicator.html\nPROBE {"errors":["Uncaught SyntaxError: Identifier \'translateAlong\' has already been declared"],"drawn":0,"bad":false}\nline ends: 0 of 0 ends on 0 lines float\n' });
                 const twice = await turn([['anatomy_build', { code: `${example}\n// twice` }], ['anatomy_change', { change: [{ find: 'const WIDTH = 601;', replace: 'const WIDTH = 640;' }] }]]);
-                expect(twice.told[0]).toMatch(/^Not shown yet\. 1 to fix in dial-indicator\.html:\nrun: the figure fails when it is opened in a browser: Uncaught SyntaxError: Identifier 'translateAlong' has already been declared\nMend it with anatomy_change/);
+                expect(twice.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): run: the figure fails when it is opened in a browser: Uncaught SyntaxError: Identifier 'translateAlong' has already been declared\nWHERE: /);
                 expect(twice.told[0]).toContain("translateAlong is one of the kit's functions, and kitScript() already puts every one of them into the page under its own name.");
-                expect(twice.told[0]).toMatch(/Where that is in what you sent \(line: text\):\n +\d+: [^\n]*translateAlong/);
+                expect(twice.told[0]).toMatch(/\nWHERE: the lines it names, as they are now:\n +\d+: [^\n]*translateAlong/);
                 // A find text that is not there comes back with the nearest lines, so they need not be asked for.
-                expect(twice.told[1]).toMatch(/^Nothing was changed or built\. The find text of change 1 is not in it\. Give the lines it replaces instead \(the script has lines 1 to \d+\), or copy the text exactly\.\nThe nearest lines are \d+ to \d+:\n[\s\S]*const WIDTH = 600;/);
+                expect(twice.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): The find text of change 1 is not in it\.\nWHERE: [^]*\nNEXT: Give the lines it replaces instead \(the script has lines 1 to \d+\), or copy the text exactly\.\n\nAlso:\nThe nearest lines are \d+ to \d+:\n[\s\S]*const WIDTH = 600;/);
                 // A change may name lines instead of quoting them; line changes refer to the text before the call.
                 expect(applyChanges('a\nb\nc\nd', [{ lines: '2-3', replace: 'B\nC\nX' }])).toEqual({ code: 'a\nB\nC\nX\nd' });
                 expect(applyChanges('a\nb\nc\nd', [{ lines: '4', replace: 'D' }, { lines: '1', replace: 'A' }, { find: 'b', replace: 'B2' }])).toEqual({ code: 'A\nB2\nc\nD' });
@@ -6737,21 +6741,42 @@ ${NOTHING_CAME}`);
 
                 outs.push({ out: floating }, { out: floating });
                 const loose = await turn([['anatomy_build', { code: example }], ['anatomy_build', { code: `${example}\n// again` }]]);
-                expect(loose.told[0]).toMatch(/^Not shown yet\. 1 to fix in dial-indicator\.html:\nlines: line ends: 1 of 367 ends on 23 lines float\n {2}needle {2}end {2}nothing nearby\nEvery line ends on a stroke/);
+                expect(loose.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): lines: line ends: 1 of 367 ends on 23 lines float\n[^]*\nAlso:\n {2}needle {2}end {2}nothing nearby\nEvery line ends on a stroke/);
                 expect(loose.told[1]).toMatch(/^Built dial-indicator\.html and showed it to the user in the chat, with 1 still to fix:\nlines: /);
 
                 // A value that is not a number is named with where it is drawn and the line that drew it.
                 outs.push({ out: 'PAGE dial-indicator.html\nWHERE build.mjs:62 at plate (build.mjs:62:16) Error: drawn at NaN\nPROBE {"errors":[],"drawn":362,"bad":2,"lost":["<path class=\\"iso-line\\" d=\\"MNaN 4\\">"]}\nline ends: 0 of 367 ends on 23 lines float\n' });
                 const lost = await turn([['anatomy_build', { code: `${example}\n// lost` }]]);
-                expect(lost.told[0]).toMatch(/^Not shown yet\. 2 to fix in dial-indicator\.html:\nrun: 2 things are drawn at NaN, undefined or Infinity: <path class="iso-line" d="MNaN 4">\.\nwhere: build\.mjs:62 at plate \(build\.mjs:62:16\) Error: drawn at NaN\nMend it with anatomy_change/);
+                expect(lost.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): run: 2 things are drawn at NaN, undefined or Infinity: <path class="iso-line" d="MNaN 4">\.\n[^]*\nAlso:\nwhere: build\.mjs:62 at plate \(build\.mjs:62:16\) Error: drawn at NaN/);
 
                 // A page that fails when it is opened is never shown, and the person is told so in its place.
                 const failing = { out: 'PAGE dial-indicator.html\nPROBE {"errors":["Uncaught TypeError: needle.nope is undefined"],"drawn":362,"bad":false}\n' };
                 outs.push(failing, failing);
                 const broken = await turn([['anatomy_build', { code: `${example}\n// one` }], ['anatomy_build', { code: `${example}\n// two` }]]);
-                expect(broken.told[1]).toMatch(/^Not shown yet\. 1 to fix in dial-indicator\.html:\nrun: the figure fails when it is opened in a browser: Uncaught TypeError: needle\.nope is undefined/);
+                expect(broken.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): run: the figure fails when it is opened in a browser: Uncaught TypeError: needle\.nope is undefined/);
                 expect(broken.reply).not.toContain('<Frame ');
                 expect(broken.reply).toContain('_The figure “dial-indicator” is not shown: it did not work when it was opened._');
+
+                // The mend loop in a reply: each failure says FAILED, WHERE and NEXT with its attempt and ends with the
+                // request; a change that leaves the same error is told so; after five the change is refused and the model
+                // writes the script again; at eight the figure is not built again in that reply.
+                setToolCallLimit(null);
+                const sentBefore = uploads.filter((one) => one.where === '/root/work/build.mjs').length;
+                for (let run = 0; run < 8; run += 1) outs.push({ exit: 3, out: guessed(2, 'k.box is not a function') });
+                const change = (n) => ['anatomy_change', { change: [{ lines: '4', replace: `k.slabOf([1, 2], ${n});` }] }];
+                const looping = await turn([['anatomy_build', { code: `${made}\n// loop` }], change(11), change(12), change(13), change(14), change(15), ['anatomy_build', { code: `${made}\n// fresh` }], change(16), ['anatomy_build', { code: `${made}\n// more` }], ['anatomy_build', { code: `${made}\n// last` }]]);
+                expect(uploads.filter((one) => one.where === '/root/work/build.mjs').length - sentBefore).toBe(8);
+                expect(looping.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): TypeError: k\.box is not a function\nWHERE: the lines it names, as they are now:\n {3}1: import \* as k[^\n]*\n {3}2: const base = k\.box\(\[40, 20, 8\]\);[^]*\nNEXT: Mend it with anatomy_change: change only the lines named above, giving their numbers in lines\.\n\nAlso:\n/);
+                expect(looping.told[0]).toContain('k.box does not exist. Use slabOf or extrude.');
+                expect(looping.told[0]).toMatch(/The user's request, which you are still working on:\ndraw it\n\nDo the NEXT step above now\.$/);
+                expect(looping.told[1]).toContain('WHERE: your change did not fix it: the same error came back. The lines you changed now read:\n   4: k.slabOf([1, 2], 11);');
+                expect(looping.told[4]).toMatch(/^FAILED \(attempt 5 of 8\)[^]*\nNEXT: Call anatomy_build again with the whole script written fresh from your plan, every part of it\./);
+                expect(looping.told[5]).toMatch(/^FAILED: not run\. Your changes have not fixed this error in 5 tries/);
+                expect(looping.told[6]).toMatch(/^FAILED \(attempt 6 of 8\)/);
+                // A script written fresh that fails the same way may be changed once, then is sent back to its plan again.
+                expect(looping.told[7]).toMatch(/^FAILED \(attempt 7 of 8\)[^]*\nNEXT: Call anatomy_build again with the whole script written fresh/);
+                expect(looping.told[8]).toMatch(/^FAILED \(attempt 8 of 8\)[^]*\nNEXT: Stop building it\. Tell the user plainly what failed/);
+                expect(looping.told[9]).toMatch(/^FAILED: not run\. Building this has failed 8 times in this reply/);
             } finally {
                 state.toolPlan = [];
                 setSandboxClient(null);
@@ -6810,9 +6835,9 @@ ${NOTHING_CAME}`);
                     const clamp = 'from build123d import *\n# band around the pipe\nband = Box(40, 15, 3)\nresult = band\nexport_step(result, "./output/clamp.step")\nexport_stl(result, "./output/clamp.stl")';
                     outs.push({ out: facts([{ file: 'clamp.stl', triangles: 12, bodies: 2, size: [40, 15, 3], watertight: true, volume: 1800 }], { views: 'Front, seen from -y (x across, z up):\n####' }), files: ['cad-preview.obj', 'cad-views.png', 'output/clamp.py', 'output/clamp.step', 'output/clamp.stl'] });
                     const asked = await turn(planned, [['cad_build', { code: clamp, name: 'clamp' }], ['cad_build', { code: clamp, name: 'clamp', parts: 'band: half ring, 31 across, 3 thick\near: 10 × 15 × 3, each side, with a bolt hole', size: '62 × 15 × 19', pieces: 1 }], ['cad_build', { code: `${clamp}\n# ear`, name: 'clamp' }]]);
-                    expect(asked.told[0]).toMatch(/^Nothing was built yet: first say what you are building\./);
-                    expect(asked.told[1]).toMatch(/^Nothing was built: your plan names "ear", but nothing in the script is named for it\./);
-                    expect(asked.told[2]).toMatch(/^Not shown yet\. 2 to fix in clamp:\nIt measures 40 × 15 × 3 but the plan says about 62 × 15 × 19/);
+                    expect(asked.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): Nothing was built yet: first say what you are building\.\nWHERE: the error names no line\.\nNEXT: Call this again with parts/);
+                    expect(asked.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): Nothing was built: your plan names "ear", but nothing in the script is named for it\./);
+                    expect(asked.told[2]).toMatch(/^FAILED \(attempt 3 of 8\): It measures 40 × 15 × 3 but the plan says about 62 × 15 × 19/);
                     expect(asked.told[2]).toContain('It is 2 separate pieces, but the plan says one: parts that should be joined do not touch');
                     expect(asked.told[2]).toContain('What it looks like (# nearest, + middle, . farthest');
                     expect(asked.told[2]).toContain('Front, seen from -y (x across, z up):\n####');
@@ -6842,7 +6867,7 @@ ${NOTHING_CAME}`);
                 // older one's place, and the same computer is used again.
                 outs.push({ exit: 1, out: '', err: 'Traceback (most recent call last):\n  File "output/bracket.py", line 3, in <module>\nValueError: Failed creating a fillet with radius of 4' }, { out: facts([{ ...solid, size: [80, 50, 36] }]), files: built });
                 const mended = await turn(chat, [['cad_build', { code: script.replace('Box(80, width, 6)', 'fillet(Box(80, width, 6).edges(), 4)'), name: 'bracket' }], ['cad_change', { change: [{ find: 'width = 40', replace: 'width = 50' }, { find: 'fillet(Box(80, width, 6).edges(), 4)', replace: 'Box(80, width, 6)' }] }]]);
-                expect(mended.told[0]).toMatch(/^Nothing was shown: the script failed\.\n\nErrors:\nTraceback \(most recent call last\):\n {2}File "output\/bracket\.py", line 3, in <module>\nValueError: Failed creating a fillet with radius of 4\n\nThe script is kept\. Mend it with cad_change, sending only the lines that change\./);
+                expect(mended.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): ValueError: Failed creating a fillet with radius of 4\nWHERE: the lines it names, as they are now:\n {3}1: from build123d import \*\n[^]*\n {3}3: result = fillet\(Box\(80, width, 6\)\.edges\(\), 4\)\n[^]*\nNEXT: Mend it with cad_change: change only the lines named above, giving their numbers in lines\.\n\nAlso:\nErrors:\nTraceback \(most recent call last\):\n {2}File "output\/bracket\.py", line 3, in <module>\n/);
                 expect(mended.told[1]).toMatch(/^Built bracket and showed it .*\n\nbracket\.stl: 1 body, 80 × 50 × 36/);
                 expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('width = 50');
                 expect(mended.reply.match(/<Model3D /g)).toHaveLength(1);
@@ -6853,15 +6878,15 @@ ${NOTHING_CAME}`);
                 const open = { ...solid, watertight: false, volume: null, bodies: 2 };
                 outs.push({ out: facts([open]), files: built }, { out: facts([open]), files: built });
                 const leaky = await turn(chat, [['cad_build', { code: script, name: 'bracket' }], ['cad_build', { code: `${script}\n# again`, name: 'bracket' }]]);
-                expect(leaky.told[0]).toMatch(/^Not shown yet\. 1 to fix in bracket:\nbracket\.stl is not watertight: .*\nbracket\.stl: 2 separate bodies, 80 × 40 × 36 \(x × y × z\), no volume, because it is NOT watertight, 3,080 triangles\.\nThe script is kept\./);
+                expect(leaky.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): bracket\.stl is not watertight: .*\n[^]*\nAlso:\nbracket\.stl: 2 separate bodies, 80 × 40 × 36 \(x × y × z\), no volume, because it is NOT watertight, 3,080 triangles\./);
                 expect(leaky.told[1]).toMatch(/^Built bracket and showed it to the user in the chat's 3D viewer, with 1 still to fix\./);
 
                 // A script that is not a CAD script is not run, and one that exports nothing shows nothing.
                 const sent = uploads.length;
                 outs.push({ out: facts([], { preview: null }), files: ['output/bracket.py'] });
                 const none = await turn(chat, [['cad_build', { code: 'print("a bracket")', name: 'bracket' }], ['cad_build', { code: 'from build123d import *\nresult = Box(1, 1, 1)', name: 'bracket' }]]);
-                expect(none.told[0]).toMatch(/^Nothing was run\. A CadSmith model is a build123d or CadQuery script/);
-                expect(none.told[1]).toMatch(/^Nothing was shown: the script ran but exported no model\. End it with export_step\(result, "\.\/output\/bracket\.step"\) and export_stl\(result, "\.\/output\/bracket\.stl"\)\./);
+                expect(none.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): A CadSmith model is a build123d or CadQuery script/);
+                expect(none.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): Nothing was shown: the script ran but exported no model\. End it with export_step\(result, "\.\/output\/bracket\.step"\) and export_stl\(result, "\.\/output\/bracket\.stl"\)\./);
                 expect(uploads.length).toBeGreaterThan(sent);
 
                 // An export to a file outside ./output/ is put there before running, and a script with a block is
@@ -6872,7 +6897,7 @@ ${NOTHING_CAME}`);
                 expect(uploads.filter((one) => one.where === '/root/work/bracket.py').at(-1).data).toContain('result = part.part\nexport_step(result, "./output/bracket.step")\nexport_stl(result, "./output/bracket.stl")');
                 const before = uploads.length;
                 const broken = await turn(chat, [['cad_change', { change: [{ lines: '4', replace: 'export_step(result, "./output/bracket.step")' }] }]]);
-                expect(broken.told[0]).toMatch(/^Nothing was changed or run: after that change line 4 would break the script \(nothing is indented under line 3, which ends with a colon\)\. The script is as it was\. The lines that change named read:\nLines 2 to 6 of 7 \(line: text\):\n {3}2: width = 40\n {3}3: with BuildPart\(\) as part:\n {3}4: {5}Box\(80, width, 6\)/);
+                expect(broken.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): Nothing was changed or run: after that change line 4 would break the script \(nothing is indented under line 3, which ends with a colon\)\.\n[^]*\nAlso:\nThe script is as it was\. The lines that change named read:\nLines 2 to 6 of 7 \(line: text\):\n {3}2: width = 40\n {3}3: with BuildPart\(\) as part:\n {3}4: {5}Box\(80, width, 6\)/);
                 expect(uploads.length).toBe(before);
                 expect(indentFault('if a:\n    b = [1,\n2]\nc = 1')).toBeNull();
                 expect(indentFault('a = 1\n    b = 2')).toEqual({ line: 2, why: 'it is indented with no block above it' });
@@ -7096,8 +7121,8 @@ ${NOTHING_CAME}`);
 
                 // A sketch without a needed part, or that cannot be read as JavaScript, is never shown.
                 const wrong = await turn(chat, [['art_build', { title: 'Drift', code: 'function draw() {}', controls: [] }], ['art_build', { title: 'Drift', code: sketch.replace('background(250);', 'background(250;'), controls }]]);
-                expect(wrong.told[0]).toBe('Nothing was built. The sketch has no let params = { seed: 12345, ... }, no function setup(), no function initializeSystem(). Each is needed, written just so.');
-                expect(wrong.told[1]).toMatch(/^Not shown yet\. 1 to fix in the sketch:\nrun: the figure fails when it is opened in a browser: .*\(sketch\.js:3\)\nMend it with art_change/);
+                expect(wrong.told[0]).toMatch(/^FAILED \(attempt 1 of 8\): The sketch has no let params = \{ seed: 12345, \.\.\. \}, no function setup\(\), no function initializeSystem\(\)\.\nWHERE: the error names no line\.\nNEXT: [^\n]+\n\nAlso:\nEach is needed, written just so\./);
+                expect(wrong.told[1]).toMatch(/^FAILED \(attempt 2 of 8\): run: the figure fails when it is opened in a browser: .*\(sketch\.js:3\)\nWHERE: /);
                 expect(wrong.reply).not.toContain('<Frame ');
                 expect(wrong.reply).toContain('_The artwork “Drift” is not shown: it did not work when it was opened._');
 
@@ -7510,6 +7535,60 @@ ${NOTHING_CAME}`);
                 // A call that failed is an error, not a page: nothing is added after it.
                 const failed = [messages[0], messages[1], { role: 'tool', tool_name: 'open_skill', content: 'There is no skill by that name in this chat.' }];
                 expect(guideReminder(failed, 'Draw an e-bike.')).toBe(failed);
+                // A failed build is followed by the request and the plan's parts, so a model mending it keeps the goal.
+                const broke = { role: 'tool', tool_name: 'hairline_build', content: 'FAILED (attempt 1 of 8): run: x is not defined\nWHERE: the error names no line.\nNEXT: Mend it.' };
+                mendsGiven.set(broke, '- frame: 600 mm\n- wheel: 700 mm');
+                const mending = [messages[0], { role: 'assistant', content: '', tool_calls: [{ function: { name: 'hairline_build' } }] }, broke];
+                expect(guideReminder(mending, 'Draw an e-bike.').at(-1).content).toBe(`${broke.content}\n\nThe user's request, which you are still working on:\nDraw an e-bike.\n\nYour plan's parts, which the script must build:\n- frame: 600 mm\n- wheel: 700 mm\n\nDo the NEXT step above now.`);
+                const planless = { ...broke };
+                mendsGiven.set(planless, '');
+                expect(guideReminder([messages[0], mending[1], planless], 'Draw an e-bike.').at(-1).content).toMatch(/Draw an e-bike\.\n\nDo the NEXT step above now\.$/);
+            });
+
+            test('a failed build comes back as FAILED, WHERE and NEXT, counted, and the change is refused once mending does not work', () => {
+                const code = Array.from({ length: 12 }, (unused, at) => `const part${at + 1} = make(${at + 1});`).join('\n');
+                const fresh = () => ({ attempts: 0, errors: new Map(), last: '', lastError: '', stuck: false, stopped: false });
+                const facts = { kind: 'anatomy', before: code, after: code, build: 'anatomy_build', plan: { parts: ['dial: 40 mm', 'needle: 30 mm'] } };
+                const failing = { content: 'Not shown yet. 2 to fix in dial.html:\nrun: part4 is not defined (build.mjs:4)\nkit: the page draws no solids.\nMend it with anatomy_change, sending only the lines that change.', failed: 'failed', faults: ['run: part4 is not defined (build.mjs:4)', 'kit: the page draws no solids.'] };
+                const mend = fresh();
+                const first = mendStep('anatomy_build', failing, mend, facts);
+                // The first error only, the lines it names as they are, one action, and the rest after Also.
+                expect(first).toMatch(/^FAILED \(attempt 1 of 8\): run: part4 is not defined \(build\.mjs:4\)\nWHERE: the lines it names, as they are now:\n {3}2: const part2[^\n]*\n {3}3: [^\n]*\n {3}4: const part4 = make\(4\);\n {3}5: [^\n]*\n {3}6: [^\n]*\nNEXT: Mend it with anatomy_change: change only the lines named above, giving their numbers in lines\.\n\nAlso:\nkit: the page draws no solids\.$/);
+                expect(first).not.toMatch(/Not shown yet|Mend it with anatomy_change, sending/);
+                // A change that leaves the same first error is told so, with the lines it changed as they are now.
+                const changed = code.replace('const part4 = make(4);', 'const part4 = make(40);');
+                const again = mendStep('anatomy_change', failing, mend, { ...facts, after: changed });
+                expect(again).toMatch(/^FAILED \(attempt 2 of 8\): [^\n]*\nWHERE: your change did not fix it: the same error came back\. The lines you changed now read:\n {3}4: const part4 = make\(40\);\nthe lines it names/);
+                // A different error is new information, not a repeat.
+                const other = mendStep('anatomy_change', { content: 'Nothing was changed or built. The find text of change 1 is not in it. Give the lines it replaces instead (the script has lines 1 to 12), or copy the text exactly.\nThe nearest lines are 3 to 5:\nconst part3', failed: 'failed' }, mend, { ...facts, after: changed });
+                expect(other).toBe('FAILED (attempt 3 of 8): The find text of change 1 is not in it.\nWHERE: the error names no line.\nNEXT: Give the lines it replaces instead (the script has lines 1 to 12), or copy the text exactly.\n\nAlso:\nThe nearest lines are 3 to 5:\nconst part3');
+                expect(mendRefusal('anatomy_change', mend, facts)).toBeNull();
+                // The fifth failure with the same first error sends the model back to its plan, and its change is refused.
+                mendStep('anatomy_change', failing, mend, { ...facts, after: changed });
+                mendStep('anatomy_change', failing, mend, { ...facts, after: changed });
+                const stuck = mendStep('anatomy_change', failing, mend, { ...facts, after: changed });
+                expect(MEND_SAME).toBe(5);
+                expect(stuck).toMatch(/^FAILED \(attempt 6 of 8\)[^]*\nNEXT: Call anatomy_build again with the whole script written fresh from your plan, every part of it\. Do not mend it with anatomy_change: it has failed this way 5 times\.\n\nYour plan's parts:\n- dial: 40 mm\n- needle: 30 mm\n/);
+                expect(mendRefusal('anatomy_change', mend, facts).content).toBe('FAILED: not run. Your changes have not fixed this error in 5 tries: run: part4 is not defined (build.mjs:4)\nWHERE: the whole script, which mending is not fixing.\nNEXT: Call anatomy_build again with the whole script written fresh from your plan, every part of it. Do not mend it with anatomy_change.\n\nYour plan\'s parts:\n- dial: 40 mm\n- needle: 30 mm');
+                expect(mendRefusal('anatomy_build', mend, facts)).toBeNull();
+                // A build written fresh may be mended again; at the eighth failure the figure is not built again.
+                mendStep('anatomy_build', failing, mend, facts);
+                expect(mendRefusal('anatomy_change', mend, facts)).toBeNull();
+                const last = mendStep('anatomy_change', failing, mend, { ...facts, after: changed });
+                expect(MEND_MOST).toBe(8);
+                expect(last).toMatch(/^FAILED \(attempt 8 of 8\)[^]*\nNEXT: Stop building it\. Tell the user plainly what failed \(run: part4 is not defined \(build\.mjs:4\)\) and that it is not built\./);
+                expect(mendRefusal('anatomy_build', mend, facts).content).toMatch(/^FAILED: not run\. Building this has failed 8 times in this reply, the most it is tried\.\nWHERE: the last error was: run: part4[^\n]*\nNEXT: Stop building it\. Tell the user plainly what failed and that it is not built\.$/);
+                // A build that works starts the count again.
+                const working = fresh();
+                mendStep('anatomy_build', failing, working, facts);
+                expect(mendStep('anatomy_change', { content: 'Built dial.html.' }, working, facts)).toBe('Built dial.html.');
+                expect(working.attempts).toBe(0);
+                // The first error of what came back: a builder's own list, or the why of a refusal and its next step.
+                expect(firstFault({ content: 'Nothing was built. Give the whole figure, or mend the last one with hairline_change.' })).toMatchObject({ error: 'Nothing was built.', next: 'Give the whole figure, or mend the last one with hairline_change.' });
+                expect(firstFault({ content: 'Nothing was built yet: first say what you are building. Call this again with parts.' })).toMatchObject({ error: 'Nothing was built yet: first say what you are building.', next: 'Call this again with parts.' });
+                expect(errorLine('Traceback (most recent call last):\n  File "output/bracket.py", line 3, in <module>\nValueError: Failed creating a box')).toBe('ValueError: Failed creating a box');
+                expect(errorLine('file:///build.mjs:2\nTypeError: k.box is not a function\n    at x')).toBe('TypeError: k.box is not a function');
+                expect(errorLine('all good')).toBe('');
             });
 
             test('a model whose template has no place for functions is told of them in words, calls them in words and is given back what they returned', async () => {
@@ -7709,7 +7788,7 @@ ${NOTHING_CAME}`);
                 // A render may reach the two addresses its page's fonts come from, and nothing else.
                 expect(started[0].networkPolicy).toEqual({ type: 'allow-list', rules: [{ domain: 'fonts.googleapis.com' }, { domain: 'fonts.gstatic.com' }] });
                 expect(uploaded.find((one) => one.where === '/root/job/main.sh').text).toMatch(/^node \/root\/skills\/visual-explainer\/kit\/render\.mjs page\.src\.html -o page\.html/);
-                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^Not shown yet\. The render found something to fix:\n[\s\S]*a label is cut off at 390px[\s\S]*Enough, in one change: “Fixed Jaw”: make its font-size 1\.17 times what it is, for every label of that size, and move any that would then lie on the drawing\.\nMend it with visual_explainer_change, sending only the lines that change\.$/);
+                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^FAILED \(attempt 1 of 8\): ✗ a label is cut off at 390px\n[\s\S]*\nAlso:\n[\s\S]*Enough, in one change: “Fixed Jaw”: make its font-size 1\.17 times what it is, for every label of that size, and move any that would then lie on the drawing\.\n/);
                 expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Rendered and showed "Cache reads" to the user in the chat, in the app's theme\. Report:/);
 
                 // The reply holds the page with the kit's files named, and the theme in place of the kit's colours.
@@ -7738,7 +7817,7 @@ ${NOTHING_CAME}`);
                 expect(pages[1]).toContain('aria-label="A vise whose jaw follows the pointer"');
                 expect(state.chatCalls[1].messages.filter((message) => message.role === 'tool')[0].content).toContain('Put in for you: the kit\'s link in <head>; aria-label="Bench vise" on a drawing that had none.');
                 const told = state.chatCalls.at(-1).messages.filter((message) => message.role === 'tool').map((message) => message.content);
-                expect(told[2]).toMatch(/^Nothing was changed or rendered\. The find text of change 1 is not in it\./);
+                expect(told[2]).toMatch(/^FAILED \(attempt \d of 8\): The find text of change 1 is not in it\./);
                 expect(told[3]).toMatch(/^Lines 1 to /);
                 expect(mended.events.at(-1).reply.content.match(/<Frame /g)).toHaveLength(1);
                 expect(mended.events.at(-1).reply.steps[0].sent).toContain('viseSvg');
@@ -7752,7 +7831,7 @@ ${NOTHING_CAME}`);
                 state.toolPlan = [[['visual_explainer_render', { page: tinted, title: 'Tinted' }]], [['visual_explainer_change', { change: [{ find: '#4a5568', replace: 'var(--app-neutral)', all: true }, { find: '#e53e3e', replace: 'var(--app-error)' }] }]]];
                 await send(chat.id, { content: 'tint it' });
                 const said = state.chatCalls.at(-1).messages.filter((message) => message.role === 'tool').map((message) => message.content);
-                expect(said[0]).toMatch(/^Not shown yet\.[\s\S]*✗ colours: 3 fixed colours \(#4a5568, #e53e3e\) stay the same in every theme\. Replace each with one of the app's variables/);
+                expect(said[0]).toMatch(/^FAILED \(attempt 1 of 8\): ✗ colours: 3 fixed colours \(#4a5568, #e53e3e\) stay the same in every theme\. Replace each with one of the app's variables/);
                 expect(said[1]).toMatch(/^Rendered and showed "Tinted"/);
                 expect(uploaded.filter((one) => one.where === '/root/work/page.src.html').at(-1).text).toContain('<rect fill="var(--app-neutral)"/><rect fill="var(--app-neutral)"/><rect fill="var(--app-error)"/>');
 
