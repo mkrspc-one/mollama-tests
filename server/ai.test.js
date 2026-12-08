@@ -7746,13 +7746,13 @@ ${NOTHING_CAME}`);
                 expect(await turn({ language: 'ruby', code: 'puts 1', files: ['/docs/report.pdf'] }, 'once')).toMatch(/^Nothing was run\. Say what the program is written in/);
 
                 // A program given no files and no folder reads nothing of the person's and saves nothing, so it runs
-                // without asking; what it makes is reported, not saved.
+                // without asking; what it makes is offered to the person, for their own folder, and nothing is saved until they say.
                 const before = uploads.length;
                 state.toolPlan = [[['run_program', { language: 'bash', code: 'ls /root/skills' }]]];
                 state.chatCalls = [];
                 const { events: looked } = await send(chat.id, { content: 'look around' });
                 expect(looked.some((event) => event.type === 'permission')).toBe(false);
-                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^The bash program finished with exit code 0\.[\s\S]*nothing was saved\. To save any of it, call change_program with save listing the files and save_to/);
+                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^The bash program finished with exit code 0\.[\s\S]*The chat offers them for saving by itself\./);
                 expect(uploads).toHaveLength(before);
 
                 // Pictures named in look come back to a model that can see, as images on the result, and are not saved;
@@ -8752,10 +8752,22 @@ ${NOTHING_CAME}`);
                 expect(offer).toMatchObject({ names: ['found.png'], state: 'waiting' });
                 expect((await post(`/chats/${chat.id}/saves/${offer.id}`, { answer: 'maybe' })).status).toBe(400);
                 expect((await post(`/chats/${chat.id}/saves/${'a'.repeat(16)}`, { answer: 'save' })).status).toBe(404);
+                // The file can be downloaded while it is kept, before and after it is saved; never one that is not there.
+                expect(offer.kept).toBe(true);
+                const download = await get(`/chats/${chat.id}/saves/${offer.id}/files/0`);
+                expect(download.status).toBe(200);
+                expect(download.headers['content-disposition']).toContain('found.png');
+                expect((await get(`/chats/${chat.id}/saves/${offer.id}/files/1`)).status).toBe(404);
+                expect((await get(`/chats/${chat.id}/saves/${'a'.repeat(16)}/files/0`)).status).toBe(404);
+                const before3 = uploads.length;
                 expect((await post(`/chats/${chat.id}/saves/${offer.id}`, { answer: 'save' })).data).toMatchObject({ state: 'saved' });
-                expect(await saveOf(chat.id)).toMatchObject({ state: 'saved' });
-                // Answered once.
-                expect((await post(`/chats/${chat.id}/saves/${offer.id}`, { answer: 'save' })).status).toBe(404);
+                expect(await saveOf(chat.id)).toMatchObject({ state: 'saved', kept: true });
+                expect((await get(`/chats/${chat.id}/saves/${offer.id}/files/0`)).status).toBe(200);
+                // Saved once: asking again uploads nothing more.
+                const saved = uploads.length;
+                expect(saved).toBeGreaterThan(before3);
+                expect((await post(`/chats/${chat.id}/saves/${offer.id}`, { answer: 'save' })).data).toMatchObject({ state: 'saved' });
+                expect(uploads).toHaveLength(saved);
                 // A folder a model names goes inside the person's own folder, where they can see it, and the model is
                 // told the full path.
                 const home = uploads.at(-1).folder.replace(/\/docs$/, '');
@@ -11902,6 +11914,164 @@ describe('Linked devices', () => {
         await testStartup.loginAsUser('creator');
         expect((await client.post(`/api/v1/devices/${id}/pause`, {})).status).toBe(404);
         expect((await Device.findById(id)).paused).toBe(false);
+    });
+
+    describe('Sharing a computer', () => {
+        const any = { validateStatus: () => true };
+        const message = (chatId, content) => client.client.post(`/api/v1/chats/${chatId}/messages`, { content }, { responseType: 'text', validateStatus: () => true });
+        const lastReply = async (chatId) => (await Chat.findById(chatId)).messages.filter((one) => one.role === 'assistant').at(-1);
+        const sharedSetup = async (hostname) => {
+            await testStartup.loginAsUser('user');
+            const { id, key } = await link(hostname);
+            const app = await fakeApp(id, key);
+            app.chat = () => 'Hello from a shared computer.';
+            return { id, app };
+        };
+
+        test('only the owner shares and unshares, and an unknown name is answered as a known one', async () => {
+            const { id } = await sharedSetup('share-owner');
+            const added = await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any);
+            expect(added.status).toBe(200);
+            expect(added.data.sharedWith).toEqual([expect.objectContaining({ name: testStartup.admin.username })]);
+            const unknown = await client.post(`/api/v1/devices/${id}/shares`, { name: 'nobody_here_at_all' }, any);
+            expect(unknown.status).toBe(200);
+            expect(Object.keys(unknown.data).sort()).toEqual(Object.keys(added.data).sort());
+            expect(unknown.data.message).toMatch(/^If nobody_here_at_all has a Mollama account/);
+            // Adding the same person by email changes nothing.
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.email.toUpperCase() }, any)).data.sharedWith).toHaveLength(2);
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.user.username }, any)).data.code).toBe('SHARE_SELF');
+            expect((await client.post(`/api/v1/devices/${id}/shares`, {}, any)).status).toBe(400);
+            const mine = (await listed()).find((device) => device.id === id);
+            expect(mine).toMatchObject({ shared: false, shareable: true });
+            expect(mine.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username, 'nobody_here_at_all']);
+            const stored = await Device.findById(id);
+            expect(stored.sharedWith.find((one) => one.as === 'nobody_here_at_all').user).toBeNull();
+
+            // The shared person cannot share it on, nor take anyone off.
+            await testStartup.loginAsUser('admin');
+            expect((await client.get(`/api/v1/devices/${id}/shares`, any)).data.code).toBe('NOT_YOUR_COMPUTER');
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.creator.username }, any)).data.code).toBe('NOT_YOUR_COMPUTER');
+            const nobody = stored.sharedWith.find((one) => one.as === 'nobody_here_at_all').id;
+            expect((await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any)).data.code).toBe('NOT_YOUR_COMPUTER');
+
+            await testStartup.loginAsUser('user');
+            const removed = await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any);
+            expect(removed.status).toBe(200);
+            expect(removed.data.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username]);
+            expect((await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any)).status).toBe(404);
+
+            // A rented computer is never shared.
+            const rented = await Device.create({ name: 'Rented', hostname: `${testStartup.user.id}:rented-x`, kind: 'companion', registeredBy: testStartup.user.id, keyHash: 'r', rental: new mongoose.Types.ObjectId() });
+            expect((await client.post(`/api/v1/devices/${rented.id}/shares`, { name: testStartup.admin.username }, any)).data.code).toBe('NOT_SHAREABLE');
+            await Device.deleteOne({ _id: rented._id });
+        });
+
+        test('a shared person sees the computer and chats on it, and is refused every managing request', async () => {
+            const { id, app } = await sharedSetup('share-use');
+            await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.email });
+
+            await testStartup.loginAsUser('admin');
+            const seen = (await listed()).find((device) => device.id === id);
+            expect(seen).toMatchObject({ shared: true, owner: testStartup.user.username, online: true, detected: null });
+            expect(seen.sharedWith).toBeUndefined();
+            expect((await client.get(`/api/v1/devices/${id}`)).data).toMatchObject({ device: { shared: true }, permissions: { manage: false } });
+            const models = await client.client.get('/api/v1/models', through(id));
+            expect(models.data.models.map((model) => model.name)).toEqual(['tiny:1b']);
+            expect((await client.get('/api/v1/devices/memory')).data.computers.find((one) => one.id === id)).toMatchObject({ shared: true, role: 'off' });
+
+            const chat = (await client.post('/api/v1/chats', { device: id, model: 'tiny:1b' })).data.chat;
+            expect((await message(chat.id, 'hi')).status).toBe(200);
+            expect((await lastReply(chat.id)).content).toMatch(/Hello from a shared computer/);
+
+            const refused = [
+                client.delete(`/api/v1/devices/${id}`, any),
+                client.put(`/api/v1/devices/${id}`, { name: 'Mine now' }, any),
+                client.post(`/api/v1/devices/${id}/detect`, {}, any),
+                client.post(`/api/v1/devices/${id}/pause`, {}, any),
+                client.put(`/api/v1/devices/${id}/pool`, { role: 'lend' }, any),
+                client.post(`/api/v1/devices/${id}/memory`, { model: 'tiny:1b' }, any),
+                client.get(`/api/v1/devices/${id}/catalogue`, any),
+                client.get(`/api/v1/devices/${id}/recommended`, any),
+                client.client.post('/api/v1/models/delete', { name: 'tiny:1b' }, through(id)),
+                client.client.post('/api/v1/models/pull', { name: 'tiny:1b' }, through(id)),
+                client.client.post('/api/v1/models/unload', { name: 'tiny:1b' }, through(id)),
+                client.get(`/api/v1/trainings/models?device=${id}&kind=facts`, any),
+                client.post('/api/v1/lab', { device: id, model: 'tiny:1b', name: 'taken', kind: 'facts', helper: { device: id, model: 'tiny:1b' } }, any),
+                client.delete(`/api/v1/local-folders/${id}/abc`, any)
+            ];
+            for (const answer of await Promise.all(refused)) {
+                expect(answer.status).toBe(403);
+                expect(answer.data.code).toBe('NOT_YOUR_COMPUTER');
+            }
+            const stored = await Device.findById(id);
+            expect(stored).toMatchObject({ name: 'share-use', paused: false, poolRole: 'off' });
+            expect(app.removed).toBeUndefined();
+
+            // Leaving takes it off their list.
+            expect((await client.delete(`/api/v1/devices/${id}/shares/me`, any)).status).toBe(200);
+            expect((await listed()).some((device) => device.id === id)).toBe(false);
+            expect((await client.delete(`/api/v1/devices/${id}/shares/me`, any)).status).toBe(404);
+        });
+
+        test('a third account sees nothing and is told it is not found', async () => {
+            const { id } = await sharedSetup('share-third');
+            await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username });
+
+            await testStartup.loginAsUser('creator');
+            expect((await listed()).some((device) => device.id === id)).toBe(false);
+            expect((await client.get(`/api/v1/devices/${id}`, any)).status).toBe(404);
+            expect((await client.get(`/api/v1/devices/${id}/shares`, any)).status).toBe(404);
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.creator.username }, any)).status).toBe(404);
+            expect((await client.delete(`/api/v1/devices/${id}/shares/me`, any)).status).toBe(404);
+            expect((await client.post('/api/v1/chats', { device: id, model: 'tiny:1b' }, any)).status).toBe(404);
+            const status = await client.client.get('/api/v1/setup/status', through(id));
+            expect(status.data.device?.id).not.toBe(id);
+        });
+
+        test('unsharing ends access at once, and a live reply ends with COMPUTER_UNSHARED', async () => {
+            const { id, app } = await sharedSetup('share-end');
+            await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username });
+
+            await testStartup.loginAsUser('admin');
+            const chat = (await client.post('/api/v1/chats', { device: id, model: 'tiny:1b' })).data.chat;
+            app.chat = () => null;
+            const replying = message(chat.id, 'a long answer please');
+            expect(await until(() => app.requests.includes('POST /api/chat'))).toBe(true);
+
+            await testStartup.loginAsUser('user');
+            const share = (await Device.findById(id)).sharedWith[0];
+            expect((await client.delete(`/api/v1/devices/${id}/shares/${share.user}`, any)).status).toBe(200);
+            await replying;
+            expect((await lastReply(chat.id)).errorCode).toBe('COMPUTER_UNSHARED');
+
+            await testStartup.loginAsUser('admin');
+            expect((await listed()).some((device) => device.id === id)).toBe(false);
+            expect((await client.get(`/api/v1/devices/${id}`, any)).status).toBe(404);
+            const status = await client.client.get('/api/v1/setup/status', through(id));
+            expect(status.data.device?.id).not.toBe(id);
+        });
+
+        test('a paused shared computer refuses work for everyone and ends the shared person\'s reply', async () => {
+            const { id, app } = await sharedSetup('share-pause');
+            await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username });
+
+            await testStartup.loginAsUser('admin');
+            const chat = (await client.post('/api/v1/chats', { device: id, model: 'tiny:1b' })).data.chat;
+            app.chat = () => null;
+            const replying = message(chat.id, 'keep going');
+            expect(await until(() => app.requests.includes('POST /api/chat'))).toBe(true);
+
+            await testStartup.loginAsUser('user');
+            expect((await client.post(`/api/v1/devices/${id}/pause`, {})).status).toBe(200);
+            await replying;
+            expect((await lastReply(chat.id)).errorCode).toBe('DEVICE_PAUSED');
+            expect((await client.client.get('/api/v1/models/running', through(id))).data.code).toBe('DEVICE_PAUSED');
+
+            await testStartup.loginAsUser('admin');
+            expect((await listed()).find((device) => device.id === id)).toMatchObject({ shared: true, paused: true });
+            expect((await client.client.get('/api/v1/models/running', through(id))).data.code).toBe('DEVICE_PAUSED');
+            expect((await message(chat.id, 'again')).status).toBe(503);
+        });
     });
 
     // Stands in for a desktop app whose computer can chat and download, and whose connection can be cut part-way.
