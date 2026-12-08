@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, guideKey, strongCoder, STRONG_CODER } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4726,6 +4726,89 @@ Let me know if you have more questions!`];
             expect(hairline).not.toContain('0. Source');
         });
 
+        test('the specialists\' picks are scored from current boards by the names they are listed under, unscored ones last', () => {
+            const swebench = readSweBench({ leaderboards: [{ name: 'Lite', results: [] }, { name: 'Verified', results: [
+                { name: 'EntroPO + Qwen3-Coder-30B-A3B-Instruct', model_display: 'Qwen3-Coder-30B-A3B-Instruct', resolved: 60.4, date: '2025-09-01', os_model: true },
+                { name: 'Devstral Small (2512)', model_display: 'Devstral Small (2512)', resolved: 56.4, date: '2025-12-09', os_model: true },
+                { name: 'Some agent + Claude', model_display: 'Claude 4.5 Opus', resolved: 79.2, date: '2025-12-05', os_model: false }
+            ] }] });
+            expect(swebench).toHaveLength(3);
+            const aider = readAider('- dirname: x\n  model: Qwen3 32B\n  pass_rate_2: 40.0\n  date: 2025-05-08\n- dirname: y\n  model: gpt-4o\n  pass_rate_2: 18.2\n');
+            expect(aider).toEqual([{ name: 'Qwen3 32B', value: 40, date: '2025-05-08' }, { name: 'gpt-4o', value: 18.2, date: null }]);
+            const picks = {
+                coding: [
+                    { ollama: 'qwen2.5-coder:7b', hf: 'Qwen/Qwen2.5-Coder-7B-Instruct', boards: ['qwen2\\.5-coder[ -]7b'] },
+                    { ollama: 'devstral-small-2:24b', hf: 'x/y', boards: ['devstral small \\(2512\\)'] },
+                    { ollama: 'qwen3-coder:30b', hf: 'x/z', boards: ['qwen3-coder-30b'] },
+                    { ollama: 'qwen3:32b', hf: 'Qwen/Qwen3-32B', boards: ['^qwen3 32b$'] }
+                ],
+                reasoning: [{ ollama: 'qwen3:8b', hf: 'Qwen/Qwen3-8B' }, { ollama: 'gpt-oss:20b', hf: 'openai/gpt-oss-20b' }]
+            };
+            const scored = scorePicks(picks, { swebench, aider }, new Map([['openai/gpt-oss-20b', 65.7]]));
+            expect(scored.coding.map((one) => [one.name, one.score, one.source])).toEqual([
+                ['qwen3-coder:30b', 60.4, 'SWE-bench Verified'],
+                ['devstral-small-2:24b', 56.4, 'SWE-bench Verified'],
+                ['qwen3:32b', 40, 'Aider polyglot'],
+                ['qwen2.5-coder:7b', null, null]
+            ]);
+            expect(scored.coding[0].date).toBe('2025-09-01');
+            expect(scored.reasoning.map((one) => [one.name, one.score, one.source])).toEqual([['gpt-oss:20b', 65.7, 'Hugging Face, self-reported'], ['qwen3:8b', null, null]]);
+            // The hand-kept list itself names models Ollama's library has, each with its Hugging Face page.
+            const kept = JSON.parse(fs.readFileSync(SPECIALIST_PICKS_FILE, 'utf8'));
+            for (const kind of ['coding', 'reasoning']) {
+                expect(kept[kind].length).toBeGreaterThanOrEqual(10);
+                for (const one of kept[kind]) {
+                    expect(one.ollama).toMatch(/^[a-z0-9.-]+:[a-z0-9.]+$/);
+                    expect(one.hf).toMatch(/^[\w.-]+\/[\w.-]+$/);
+                }
+            }
+        });
+
+        test('a specialist turned on in the chat hands its job to the best installed model for it, and is not offered when none is better', async () => {
+            expect(SPECIALISTS.map((one) => one.id)).toEqual(['ask_coder', 'ask_reasoner']);
+            setModelGuide({ kinds: { coding: { 'qwen2.5 coder 14b': { score: 45, sources: ['swebench'] }, 'qwen2.5 coder 7b': { score: 20, sources: ['swebench'] } }, reasoning: {} } });
+            const models = state.models;
+            try {
+                expect(specialistModel('coding', ['qwen2.5-coder:7b', 'qwen2.5-coder:14b'], 'qwen2.5-coder:7b')).toEqual({ name: 'qwen2.5-coder:14b', score: 45 });
+                expect(specialistModel('coding', ['qwen2.5-coder:7b', 'qwen2.5-coder:14b'], 'qwen2.5-coder:14b')).toBeNull();
+                expect(specialistModel('reasoning', ['qwen2.5-coder:14b'], 'qwen2.5-coder:7b')).toBeNull();
+                // The Tools list names the specialists as their own kind, so the page gives each a switch.
+                expect((await get('/skills')).data.tools.filter((tool) => tool.kind === 'specialist').map((tool) => tool.id)).toEqual(['ask_coder', 'ask_reasoner']);
+                state.models = [...models, installed('qwen2.5-coder:14b', 9000)];
+                const chat = await newChat({ model: 'qwen2.5-coder:7b', tools: ['ask_coder', 'ask_reasoner'] });
+                state.chatReply = 'def add(a, b):\n    return a + b';
+                state.toolPlan = [[['ask_coder', { task: 'Write a Python function add(a, b) that returns their sum.' }]]];
+                state.chatCalls.length = 0;
+                await send(chat.id, { content: 'Write me a Python add function.' });
+                const offered = state.chatCalls[0].tools.map((tool) => tool.function.name);
+                // The coder is offered with the model it uses; the reasoner is not, as no installed model is better at it.
+                expect(offered).toContain('ask_coder');
+                expect(offered).not.toContain('ask_reasoner');
+                expect(state.chatCalls[0].tools.find((tool) => tool.function.name === 'ask_coder').function.description).toContain('It is qwen2.5-coder:14b.');
+                const answer = state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content;
+                expect(answer).toMatch(/^qwen2\.5-coder:14b \(the coding specialist\) answered in \d+ s:\n\ndef add\(a, b\):\n    return a \+ b\n\nCheck it/);
+                // The specialist works by its own page, Mollama's Coding Specialist skill.
+                const asked = state.chatCalls.find((call) => call.stream === false && String(call.messages?.[0]?.content || '').startsWith('---') === false && String(call.messages?.[0]?.content || '').includes('# Coding Specialist'));
+                expect(asked.model).toBe('qwen2.5-coder:14b');
+                // A model the person picked for it in this chat is used instead, while it is installed.
+                await patch(`/chats/${chat.id}`, { specialistModels: { ask_coder: 'custom-thing:latest' } });
+                expect((await get(`/chats/${chat.id}`)).data.chat.specialistModels).toEqual({ ask_coder: 'custom-thing:latest' });
+                state.toolPlan = [[['ask_coder', { task: 'Write add.' }]]];
+                state.chatCalls.length = 0;
+                await send(chat.id, { content: 'Again please.' });
+                expect(state.chatCalls.find((call) => call.stream === false && String(call.messages?.[0]?.content || '').includes('# Coding Specialist')).model).toBe('custom-thing:latest');
+                // Off in the chat, it is not offered.
+                const plain = await newChat({ model: 'qwen2.5-coder:7b' });
+                state.chatCalls.length = 0;
+                await send(plain.id, { content: 'Write me a Python add function.' });
+                expect(state.chatCalls.flatMap((call) => (call.tools || []).map((tool) => tool.function.name))).not.toContain('ask_coder');
+            } finally {
+                state.models = models;
+                state.chatReply = 'A short answer';
+                setModelGuide(null);
+            }
+        });
+
         test('a strong coder is left to choose between a script and the shapes library; the others are steered to the library', async () => {
             const cad = SKILLS.find((one) => one.id === 'cadsmith-make-model');
             process.env.SANDBOX_API_KEY = 'rnd_test';
@@ -4739,7 +4822,7 @@ Let me know if you have more questions!`];
                 expect(strong).toContain('shape "script"');
                 expect(strong).not.toContain('first describe the object with shape_build');
                 // By the public boards' coding rank; a model no board lists, on a computer, is not a strong coder.
-                expect(STRONG_CODER).toBe(90);
+                expect(STRONG_CODER).toBe(55);
                 expect(await strongCoder('qwen2.5-coder:14b', { kind: 'device' })).toBe(true);
                 expect(await strongCoder('llama3.1:8b', { kind: 'device' })).toBe(false);
                 expect(await strongCoder('qwen3:8b', { kind: 'device' })).toBe(false);
@@ -5525,7 +5608,7 @@ ${NOTHING_CAME}`);
             }
             // Mollama's own skills: the one that draws its viewers and the map of what each skill is for, then the Arena
             // Master skill the Arena's master model reads.
-            expect(skills.filter((skill) => skill.source === 'mollama').map((skill) => skill.id)).toEqual(['components', 'skill-map', 'mollama-arena-master']);
+            expect(skills.filter((skill) => skill.source === 'mollama').map((skill) => skill.id)).toEqual(['components', 'skill-map', 'mollama-arena-master', 'mollama-coding-specialist', 'mollama-reasoning-specialist']);
             expect(sources.map((source) => source.id)).toEqual(['mollama', 'anthropic', 'engineering', 'marketing', 'medical', 'dex', 'search', 'last30days', 'anatomy', 'hairline', 'taste', 'richmd', 'explainer', 'cadsmith', 'caveman']);
             expect(sources.reduce((sum, source) => sum + source.count, 0)).toBe(skills.length);
             expect(skills.every((skill) => skill.tokens > 0)).toBe(true);
@@ -5656,7 +5739,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
