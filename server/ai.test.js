@@ -3187,7 +3187,7 @@ describe('Chat endpoints', () => {
         test('a bigger request is planned first: steps from the chat\'s model, a model for each step, and the plan the person runs reaches the model', async () => {
             expect(planNeeded('What is the capital of France?')).toBe(false);
             expect(planNeeded('Make me an Excel budget for three people')).toBe(true);
-            expect(planLine([{ title: 'Work out the total', fn: 'calculator' }, { title: 'Make the PDF', skill: 'anthropic-pdf', fn: 'make_file' }])).toMatch(/^The person agreed this plan; follow it step by step: 1\. Work out the total \(using calculator\) 2\. Make the PDF \(with .+, using make_file\)$/);
+            expect(planLine([{ title: 'Work out the total', fn: 'calculator' }, { title: 'Make the PDF', skill: 'anthropic-pdf', fn: 'make_file' }])).toMatch(/^The person agreed this plan\. Do it now, calling the functions it names; the plan is not part of your reply: 1\. Work out the total \(using calculator\) 2\. Make the PDF \(with .+, using make_file\)$/);
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
             // A plain request needs no plan, and nothing is asked of a model.
             state.chatCalls.length = 0;
@@ -3209,7 +3209,7 @@ describe('Chat endpoints', () => {
             state.chatCalls.length = 0;
             state.replyPlan = ['Done.'];
             await send(chat.id, { content: 'Make me an Excel budget for three people', plan: [{ title: 'List the costs' }, { title: 'Make the spreadsheet', fn: 'make_file' }] });
-            expect(state.chatCalls[0].messages.at(-1).content).toContain('The person agreed this plan; follow it step by step: 1. List the costs 2. Make the spreadsheet (using make_file)');
+            expect(state.chatCalls[0].messages.at(-1).content).toContain('The person agreed this plan. Do it now, calling the functions it names; the plan is not part of your reply: 1. List the costs 2. Make the spreadsheet (using make_file)');
             expect((await get(`/chats/${chat.id}`)).data.chat.messages.at(-2).content).toBe('Make me an Excel budget for three people');
             state.replyPlan = [];
         });
@@ -7243,6 +7243,12 @@ ${NOTHING_CAME}`);
         test('an object described as how it is made is built by Mollama\'s shapes library, kept with the chat as a GLB and shown in colour', async () => {
             expect(shapeSpecFaults({ name: '', steps: [] }).join(' ')).toMatch(/name is missing[^]*steps is empty/);
             expect(shapeSpecFaults({ name: 'mug', steps: [{ make: 'body' }, { size: 3 }] })).toEqual(['step 1 makes body but gives no shape.', 'step 2 has neither make nor do.']);
+            // Every shape's missing fields at once, and one correct step of each shape that was wrong.
+            const forms = shapeSpecFaults({ name: 'mug', steps: [{ make: 'body', shape: 'stations', sections: [{ shape: 'circle' }] }, { make: 'h', shape: 'blob' }, { make: 'b', shape: 'turned', outline: [[0, 0], [40, 0], [0, 95]] }] });
+            expect(forms[0]).toBe('step 1 (body, stations): needs axis; sections is at least 2, each {at, shape, size}.');
+            expect(forms[1]).toMatch(/^step 2 \(h\): no shape called blob; the shapes are box, cylinder/);
+            expect(forms).toHaveLength(3);
+            expect(forms[2]).toMatch(/^A correct step of each: \{"make":"hull","shape":"stations","axis":"x"/);
             setShapesLibrary('print("library")');
             const uploads = [];
             process.env.SANDBOX_API_KEY = 'rnd_test';
