@@ -11960,9 +11960,12 @@ describe('Linked devices', () => {
             expect(removed.data.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username]);
             expect((await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any)).status).toBe(404);
 
-            // A rented computer is never shared.
+            // A rented computer is shared like any other, and its owner is told who pays.
             const rented = await Device.create({ name: 'Rented', hostname: `${testStartup.user.id}:rented-x`, kind: 'companion', registeredBy: testStartup.user.id, keyHash: 'r', rental: new mongoose.Types.ObjectId() });
-            expect((await client.post(`/api/v1/devices/${rented.id}/shares`, { name: testStartup.admin.username }, any)).data.code).toBe('NOT_SHAREABLE');
+            const lent = await client.post(`/api/v1/devices/${rented.id}/shares`, { name: testStartup.admin.username }, any);
+            expect(lent.status).toBe(200);
+            expect(lent.data.message).toMatch(/It is rented: what they run on it is paid from your credit\.$/);
+            expect(lent.data.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username]);
             await Device.deleteOne({ _id: rented._id });
         });
 
