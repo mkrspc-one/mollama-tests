@@ -29,7 +29,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, planNeeded, planLine, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
 import { setModelGuide, guideKey, strongCoder, STRONG_CODER } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
@@ -3182,36 +3182,6 @@ describe('Chat endpoints', () => {
             } finally {
                 state.replyPlan = [];
             }
-        });
-
-        test('a bigger request is planned first: steps from the chat\'s model, a model for each step, and the plan the person runs reaches the model', async () => {
-            expect(planNeeded('What is the capital of France?')).toBe(false);
-            expect(planNeeded('Make me an Excel budget for three people')).toBe(true);
-            expect(planLine([{ title: 'Work out the total', fn: 'calculator' }, { title: 'Make the PDF', skill: 'anthropic-pdf', fn: 'make_file' }])).toMatch(/^The person agreed this plan\. Do it now, calling the functions it names; the plan is not part of your reply: 1\. Work out the total \(using calculator\) 2\. Make the PDF \(with .+, using make_file\)$/);
-            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
-            // A plain request needs no plan, and nothing is asked of a model.
-            state.chatCalls.length = 0;
-            expect((await post(`/chats/${chat.id}/plan`, { content: 'What is the capital of France?' })).data).toEqual({ success: true, needed: false });
-            expect(state.chatCalls).toHaveLength(0);
-            // A bigger one: the model writes the steps; one it cannot read leaves a plan made by rule.
-            state.chatReply = '{"steps":[{"title":"List the costs","skill":"","function":""},{"title":"Make the spreadsheet","skill":"","function":"make_file"}]}';
-            const planned = (await post(`/chats/${chat.id}/plan`, { content: 'Make me an Excel budget for three people' })).data;
-            expect(planned).toMatchObject({ needed: true, written: 'model', model: 'qwen2.5-coder:7b' });
-            expect(planned.steps.map((step) => step.title)).toEqual(['List the costs', 'Make the spreadsheet']);
-            // A function the found skills do not bring is not kept.
-            expect(planned.steps[1].fn).toBeNull();
-            expect(planned.steps[0]).toMatchObject({ kind: 'reasoning', best: { name: 'qwen2.5-coder:7b' } });
-            state.chatReply = 'I would start by listing the costs.';
-            expect((await post(`/chats/${chat.id}/plan`, { content: 'Make me an Excel budget for three people' })).data).toMatchObject({ needed: true, written: 'rule', steps: [{ title: 'Write the answer' }] });
-            expect((await post(`/chats/${chat.id}/plan`, {})).status).toBe(400);
-            state.chatReply = 'A short answer';
-            // Running the plan: it is kept with the message and said to the model after the request.
-            state.chatCalls.length = 0;
-            state.replyPlan = ['Done.'];
-            await send(chat.id, { content: 'Make me an Excel budget for three people', plan: [{ title: 'List the costs' }, { title: 'Make the spreadsheet', fn: 'make_file' }] });
-            expect(state.chatCalls[0].messages.at(-1).content).toContain('The person agreed this plan. Do it now, calling the functions it names; the plan is not part of your reply: 1. List the costs 2. Make the spreadsheet (using make_file)');
-            expect((await get(`/chats/${chat.id}`)).data.chat.messages.at(-2).content).toBe('Make me an Excel budget for three people');
-            state.replyPlan = [];
         });
 
         test('a hard sum answered from memory with a wrong figure is sent back once to the calculator; a right one, or a date, is not', async () => {
@@ -7751,6 +7721,13 @@ ${NOTHING_CAME}`);
             expect(dropScripts(`Here is the box.\n\n${script}\n\nIt is 10 mm on each side.`, built)).toBe('Here is the box.\n\nIt is 10 mm on each side.');
             expect(dropScripts(`Here is the box.\n\n${script}`, [{ tool: 'Calculator' }])).toContain('build123d');
             expect(dropScripts(`Here is the box.\n\n${script}`, built, 'Show me the script for a box')).toContain('build123d');
+            // A loading card left open and a mesh typed out by hand go once something was built (r9's mug).
+            const shapes = [{ tool: 'Make an object', answer: 'Built coffee_mug and it is now shown in the chat\'s 3D viewer.' }];
+            const mug = '```component\n<Card>\n  <Typography>Creating a mug</Typography>\n  <CircularProgress size="md" />\n</Card>\n\n```component\n<Model3D src="/api/v1/chats/a/assets/b" format="glb" />\n```\n\n```component\n<Model3D format="obj">\nv 0 0 0\n</Model3D>\n```\n\nThe mug is white ceramic.';
+            expect(dropScripts(mug, shapes, 'Make a mug')).toBe('```component\n<Model3D src="/api/v1/chats/a/assets/b" format="glb" />\n```\n\nThe mug is white ceramic.');
+            // With nothing built, a typed mesh stays; a progress bar with a value is a real figure.
+            expect(dropScripts(mug, [{ tool: 'Make an object', failed: 'failed', answer: 'FAILED' }], 'Make a mug')).toContain('<Model3D format="obj">');
+            expect(dropScripts('```component\n<ProgressBar value={40} />\n```\n\nForty per cent.', shapes)).toContain('ProgressBar');
             expect(dropScripts('Run `npm test`.\n\n```bash\nnpm test\n```', built)).toContain('npm test');
             // An export to another path is named with the one wanted.
             expect(exportsElsewhere('export_stl(r, "./output/arm.stl")\nexport_step(r, "arm.step")\nexport_stl(r, \'/tmp/x.stl\')', 'arm')).toEqual(['arm.step', '/tmp/x.stl']);
