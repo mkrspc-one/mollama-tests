@@ -3199,6 +3199,27 @@ describe('Chat endpoints', () => {
             state.replyPlan = [];
         });
 
+        test('a bare chat is never sent back: the reply stands as written and the request carries no note', async () => {
+            const plain = await newChat({ model: 'qwen2.5-coder:7b', bare: true });
+            expect(plain.bare).toBe(false);
+            await testStartup.loginAsUser('admin');
+            const chat = await newChat({ model: 'qwen2.5-coder:7b', bare: true });
+            expect(chat.bare).toBe(true);
+            state.chatCalls.length = 0;
+            state.replyPlan = ['It is 446,600,000.', 'It is 446,608,685.'];
+            const kept = await send(chat.id, { content: 'What is 48,317 × 9,264 minus 1,000,003? Answer in one sentence.' });
+            expect(state.chatCalls).toHaveLength(1);
+            expect(state.chatCalls[0].messages.at(-1).content).toBe('What is 48,317 × 9,264 minus 1,000,003? Answer in one sentence.');
+            expect(kept.events.at(-1).reply.content).toBe('It is 446,600,000.');
+            const raw = await newChat({ model: 'qwen2.5-coder:7b', raw: true });
+            expect(raw.bare && raw.raw).toBe(true);
+            state.replyPlan = ['Paris is the capital of France.\n\nLet me know if you would like more detail!'];
+            const whole = await send(raw.id, { content: 'What is the capital of France?' });
+            expect(whole.events.at(-1).reply.content).toMatch(/Let me know if you would like more detail!$/);
+            await testStartup.loginAsUser('user');
+            state.replyPlan = [];
+        });
+
         test('round 4 reviews: copied instructions, questions in place of the work, brackets to fill in and a work never read are each sent back once', async () => {
             expect(copySlip('(48117 * 9264) - 1000003', 'What is 48,317 × 9,264 minus 1,000,003?')).toEqual({ typed: '48117', meant: '48317' });
             expect(copySlip('48317 * 9264 - 1000003', 'What is 48,317 × 9,264 minus 1,000,003?')).toBeNull();
