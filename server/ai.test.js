@@ -9954,6 +9954,7 @@ describe('Linked devices', () => {
         ws.addEventListener('close', () => resolve(app));
         ws.addEventListener('message', (event) => {
             const message = JSON.parse(event.data);
+            if (message.type === 'installs') app.installs = message.choices;
             if (message.type === 'welcome') {
                 app.welcomed = true;
                 return resolve(app);
@@ -12004,6 +12005,40 @@ describe('Linked devices', () => {
             expect((await listed()).find((device) => device.id === id)).toBeUndefined();
             expect((await Device.findById(id)).sharedWith).toHaveLength(0);
             await testStartup.loginAsUser('user');
+        });
+
+        test('what Mollama installs on a computer is switched in Settings and told to its app, and allowances hold in every chat', async () => {
+            const { id, app } = await sharedSetup('installs');
+            const mine = async () => (await listed()).find((device) => device.id === id);
+            expect((await mine()).installs).toEqual({ ollama: true, pooling: true, training: true });
+            // The app reports what it has; the page reads it with the computer.
+            app.ws.send(JSON.stringify({ type: 'installs-state', data: { choices: { ollama: true, pooling: true, training: true }, pooling: { ready: true, mb: 34 } } }));
+            for (let tries = 0; tries < 20 && !(await mine()).installed; tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+            expect((await mine()).installed).toMatchObject({ pooling: { ready: true, mb: 34 } });
+            const changed = await client.put(`/api/v1/devices/${id}/installs`, { training: false }, any);
+            expect(changed.data).toMatchObject({ installs: { ollama: true, pooling: true, training: false }, told: true });
+            for (let tries = 0; tries < 20 && app.installs?.training !== false; tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(app.installs).toEqual({ ollama: true, pooling: true, training: false });
+            expect((await client.put(`/api/v1/devices/${id}/installs`, {}, any)).status).toBe(400);
+            // Nobody else may switch it, and a person it is shared with does not see its switches.
+            await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any);
+            await testStartup.loginAsUser('admin');
+            expect((await client.put(`/api/v1/devices/${id}/installs`, { pooling: false }, any)).status).toBeGreaterThanOrEqual(403);
+            expect((await listed()).find((device) => device.id === id)).toMatchObject({ installs: null, installed: null });
+
+            // Allowances: kept for the person, never for anyone else, and a chat's own answers can be forgotten at once.
+            expect((await client.get('/api/v1/allowances', any)).data).toMatchObject({ allowed: [] });
+            expect((await client.put('/api/v1/allowances', { allowed: ['save', 'nope'] }, any)).status).toBe(400);
+            expect((await client.put('/api/v1/allowances', { allowed: ['save', 'programs'] }, any)).data.allowed).toEqual(['save', 'programs']);
+            expect((await client.get('/api/v1/allowances', any)).data.allowed).toEqual(['save', 'programs']);
+            const chat = await Chat.create({ owner: testStartup.admin.id, model: 'qwen2.5-coder:7b', allowedTools: ['run_program'] });
+            expect((await client.get('/api/v1/allowances', any)).data.chats).toBeGreaterThanOrEqual(1);
+            expect((await client.delete('/api/v1/allowances/chats', any)).data.chats).toBeGreaterThanOrEqual(1);
+            expect((await Chat.findById(chat.id)).allowedTools).toEqual([]);
+            await client.put('/api/v1/allowances', { allowed: [] }, any);
+            await Chat.deleteOne({ _id: chat.id });
+            await testStartup.loginAsUser('user');
+            expect((await client.get('/api/v1/allowances', any)).data.allowed).toEqual([]);
         });
 
         test('a shared person sees the computer and chats on it, and is refused every managing request', async () => {
