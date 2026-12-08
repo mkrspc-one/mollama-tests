@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, planNeeded, planLine, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, guideKey } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, guideKey, strongCoder, STRONG_CODER } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4751,6 +4751,34 @@ Let me know if you have more questions!`];
             expect(hairline).toMatch(/^\n\nIN THIS CHAT\nThese steps of the skill work differently here\. .*\n- 2\. Build: /);
             // A line whose own function is not offered is left out: hairline_read needs sandboxes.
             expect(hairline).not.toContain('0. Source');
+        });
+
+        test('a strong coder is left to choose between a script and the shapes library; the others are steered to the library', async () => {
+            const cad = SKILLS.find((one) => one.id === 'cadsmith-make-model');
+            process.env.SANDBOX_API_KEY = 'rnd_test';
+            process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
+            process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
+            setModelGuide({ kinds: { coding: { 'qwen2.5 coder 14b': { score: 94, sources: ['aider'] }, 'llama3.1 8b': { score: 42, sources: ['aider'] } } } });
+            try {
+                expect(hereNotes(cad, false)).toContain('first describe the object with shape_build');
+                const strong = hereNotes(cad, true);
+                expect(strong).toContain('write the build123d script for cad_build');
+                expect(strong).toContain('shape "script"');
+                expect(strong).not.toContain('first describe the object with shape_build');
+                // By the public boards' coding rank; a model no board lists, on a computer, is not a strong coder.
+                expect(STRONG_CODER).toBe(90);
+                expect(await strongCoder('qwen2.5-coder:14b', { kind: 'device' })).toBe(true);
+                expect(await strongCoder('llama3.1:8b', { kind: 'device' })).toBe(false);
+                expect(await strongCoder('qwen3:8b', { kind: 'device' })).toBe(false);
+                // A script step needs code that sets part.
+                expect(shapeSpecFaults({ name: 'g', steps: [{ make: 'gear', shape: 'script', code: 'x = 1' }] })[0]).toBe('step 1 (gear, script): code must set part to the solid it makes.');
+                expect(shapeSpecFaults({ name: 'g', steps: [{ make: 'gear', shape: 'script', code: 'part = Box(1, 1, 1)' }] })).toEqual([]);
+            } finally {
+                setModelGuide(null);
+                delete process.env.SANDBOX_API_KEY;
+                delete process.env.SANDBOX_WORKSPACE_ID;
+                delete process.env.SANDBOX_SNAPSHOT;
+            }
         });
 
         test('the IN THIS CHAT notes come after a skill\'s own text, whole, in parts and in the system message', async () => {
