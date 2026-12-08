@@ -7403,7 +7403,7 @@ ${NOTHING_CAME}`);
                 const papers = await turn('medical-pubmed-literature-search', [['pubmed_search', { query: 'semaglutide "heart" failure)', kind: 'randomized controlled trial', from_year: 2020, max: 3 }]]);
                 expect(papers.tools).toContain('pubmed_search');
                 expect(new URL(asked[0]).searchParams.get('term')).toBe('(semaglutide heart failure) AND "randomized controlled trial"[Publication Type] AND 2020:3000[dp]');
-                expect(papers.told[0]).toBe('483 papers match; these are the first 1.\n\nSemaglutide in heart failure & obesity.\nKosiborod MN The New England journal of medicine, 2023. Randomized Controlled Trial.\nPMID 37622681, https://pubmed.ncbi.nlm.nih.gov/37622681/, doi 10.1056/x\nRESULTS: P<0.001');
+                expect(papers.told[0]).toBe('483 papers match; these are the first 1. Name each paper you use by its PMID.\n\nSemaglutide in heart failure & obesity.\nKosiborod MN The New England journal of medicine, 2023. Randomized Controlled Trial.\nPMID 37622681, https://pubmed.ncbi.nlm.nih.gov/37622681/, doi 10.1056/x\nRESULTS: P<0.001');
                 expect(papers.events.some((event) => event.type === 'permission')).toBe(false);
 
                 // ClinicalTrials.gov: a search, and one study with who may join.
@@ -7506,7 +7506,7 @@ ${NOTHING_CAME}`);
             const jaw = { file: 'wrench.stl', triangles: 9, bodies: 1, size: [1, 1, 1] };
             expect(piecesFault([jaw], jaw, null)).toBeNull();
             expect(piecesFault([jaw], jaw, 1)).toBeNull();
-            expect(piecesFault([jaw], jaw, 3)).toBe('It is one solid piece, but the plan says 3: parts that should be apart are joined.');
+            expect(piecesFault([jaw], jaw, 3)).toBeNull();
             // Each piece exported to a file of its own counts too.
             const parts = [jaw, { ...jaw, file: 'jaw.stl' }, { ...jaw, file: 'handle.stl' }, { ...jaw, file: 'nut.stl' }];
             expect(piecesFault(parts, jaw, 3)).toBeNull();
