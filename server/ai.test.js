@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { Server } from '../../server/server.js';
 import { Rental } from '../../server/models/ai.model.js';
+import { Connection } from '../../server/models/user.model.js';
 import { setHyperstackFetch, setRunpodFetch, machinePrefix } from '../../server/middleware/ai.middleware.js';
 import { balanceOf, addCredit, charge, settle } from '../../server/controllers/billing.controller.js';
 import { RENTAL_RULES, rentalsOn, rentalsSafeHere, cardKey, rentalPrice, rentalSpent, watchRentals, sweepRentals, compareRentals } from '../../server/controllers/ai.controller.js';
@@ -11921,6 +11922,9 @@ describe('Linked devices', () => {
         const message = (chatId, content) => client.client.post(`/api/v1/chats/${chatId}/messages`, { content }, { responseType: 'text', validateStatus: () => true });
         const lastReply = async (chatId) => (await Chat.findById(chatId)).messages.filter((one) => one.role === 'assistant').at(-1);
         const sharedSetup = async (hostname) => {
+            // The owner and the admin are connected, as sharing needs; the creator is a stranger to both.
+            await Connection.deleteMany({});
+            await Connection.create({ requester: testStartup.user.id, recipient: testStartup.admin.id, status: 'accepted' });
             await testStartup.loginAsUser('user');
             const { id, key } = await link(hostname);
             const app = await fakeApp(id, key);
@@ -11928,37 +11932,38 @@ describe('Linked devices', () => {
             return { id, app };
         };
 
-        test('only the owner shares and unshares, and an unknown name is answered as a known one', async () => {
+        test('only the owner shares and unshares, and only with a person they are connected to', async () => {
             const { id } = await sharedSetup('share-owner');
+            // Someone not connected, and a name nobody has, are refused in the same words.
+            const stranger = await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.creator.username }, any);
+            const unknown = await client.post(`/api/v1/devices/${id}/shares`, { name: 'nobody_here_at_all' }, any);
+            expect(stranger.data).toMatchObject({ code: 'NOT_CONNECTED', message: `You are not connected with ${testStartup.creator.username}.` });
+            expect(unknown.data).toMatchObject({ code: 'NOT_CONNECTED', message: 'You are not connected with nobody_here_at_all.' });
+            expect(Object.keys(unknown.data).sort()).toEqual(Object.keys(stranger.data).sort());
             const added = await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any);
             expect(added.status).toBe(200);
             expect(added.data.sharedWith).toEqual([expect.objectContaining({ name: testStartup.admin.username })]);
-            const unknown = await client.post(`/api/v1/devices/${id}/shares`, { name: 'nobody_here_at_all' }, any);
-            expect(unknown.status).toBe(200);
-            expect(Object.keys(unknown.data).sort()).toEqual(Object.keys(added.data).sort());
-            expect(unknown.data.message).toMatch(/^If nobody_here_at_all has a Mollama account/);
             // Adding the same person by email changes nothing.
-            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.email.toUpperCase() }, any)).data.sharedWith).toHaveLength(2);
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.email.toUpperCase() }, any)).data.sharedWith).toHaveLength(1);
             expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.user.username }, any)).data.code).toBe('SHARE_SELF');
             expect((await client.post(`/api/v1/devices/${id}/shares`, {}, any)).status).toBe(400);
             const mine = (await listed()).find((device) => device.id === id);
             expect(mine).toMatchObject({ shared: false, shareable: true });
-            expect(mine.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username, 'nobody_here_at_all']);
-            const stored = await Device.findById(id);
-            expect(stored.sharedWith.find((one) => one.as === 'nobody_here_at_all').user).toBeNull();
+            expect(mine.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username]);
+            const entry = (await Device.findById(id)).sharedWith[0].id;
 
             // The shared person cannot share it on, nor take anyone off.
             await testStartup.loginAsUser('admin');
             expect((await client.get(`/api/v1/devices/${id}/shares`, any)).data.code).toBe('NOT_YOUR_COMPUTER');
             expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.creator.username }, any)).data.code).toBe('NOT_YOUR_COMPUTER');
-            const nobody = stored.sharedWith.find((one) => one.as === 'nobody_here_at_all').id;
-            expect((await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any)).data.code).toBe('NOT_YOUR_COMPUTER');
+            expect((await client.delete(`/api/v1/devices/${id}/shares/${entry}`, any)).data.code).toBe('NOT_YOUR_COMPUTER');
 
             await testStartup.loginAsUser('user');
-            const removed = await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any);
+            const removed = await client.delete(`/api/v1/devices/${id}/shares/${entry}`, any);
             expect(removed.status).toBe(200);
-            expect(removed.data.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username]);
-            expect((await client.delete(`/api/v1/devices/${id}/shares/${nobody}`, any)).status).toBe(404);
+            expect(removed.data.sharedWith).toEqual([]);
+            expect((await client.delete(`/api/v1/devices/${id}/shares/${entry}`, any)).status).toBe(404);
+            await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any);
 
             // A rented computer is shared like any other, and its owner is told who pays.
             const rented = await Device.create({ name: 'Rented', hostname: `${testStartup.user.id}:rented-x`, kind: 'companion', registeredBy: testStartup.user.id, keyHash: 'r', rental: new mongoose.Types.ObjectId() });
@@ -11967,6 +11972,25 @@ describe('Linked devices', () => {
             expect(lent.data.message).toMatch(/It is rented: what they run on it is paid from your credit\.$/);
             expect(lent.data.sharedWith.map((one) => one.name)).toEqual([testStartup.admin.username]);
             await Device.deleteOne({ _id: rented._id });
+        });
+
+        test('sharing waits for the other person to accept a connection, and ending the connection ends what was shared', async () => {
+            const { id } = await sharedSetup('share-people');
+            await Connection.deleteMany({});
+            // The template's own connection routes: one asks, nothing is shared until the other accepts.
+            expect((await client.post(`/api/v1/users/${testStartup.admin.id}/connect`, {}, any)).status).toBeLessThan(300);
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any)).data.code).toBe('NOT_CONNECTED');
+            await testStartup.loginAsUser('admin');
+            expect((await client.put(`/api/v1/users/${testStartup.user.id}/connect`, { action: 'accept' }, any)).status).toBe(200);
+            await testStartup.loginAsUser('user');
+            expect((await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any)).status).toBe(200);
+            await testStartup.loginAsUser('admin');
+            expect((await listed()).find((device) => device.id === id)).toMatchObject({ shared: true });
+            // The connection ends: the computer is gone from the other person's list, and is no longer shared.
+            expect((await client.delete(`/api/v1/users/${testStartup.user.id}/connect`, any)).status).toBe(200);
+            expect((await listed()).find((device) => device.id === id)).toBeUndefined();
+            expect((await Device.findById(id)).sharedWith).toHaveLength(0);
+            await testStartup.loginAsUser('user');
         });
 
         test('a shared person sees the computer and chats on it, and is refused every managing request', async () => {
