@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4764,8 +4764,64 @@ Let me know if you have more questions!`];
             }
         });
 
+        test('a paid specialist job is charged by the second plus the markup, and runs the very worker the desktop app runs', () => {
+            // RunPod's price a second, plus the markup, rounded up to whole cents, never under the least.
+            expect(SERVERLESS_RULES).toMatchObject({ markup: 0.3, least: 1, typicalSeconds: 60 });
+            expect(serverlessCents(60)).toBe(Math.ceil(60 * SERVERLESS_RULES.centsPerSecond * 1.3));
+            expect(serverlessCents(0)).toBe(1);
+            // The container's worker and its TripoSR patch are the desktop app's own, so a job comes out the same
+            // whether it ran on the person's card or on Mollama's.
+            const desktop = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'desktop', 'electron', 'main.js'), 'utf8');
+            const kept = (name) => desktop.slice(desktop.indexOf(`const ${name} = String.raw\``) + `const ${name} = String.raw\``.length, desktop.indexOf('`;', desktop.indexOf(`const ${name} = String.raw\``)));
+            const template = (file) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'server', 'templates', 'specialists', file), 'utf8').replace(/\r\n/g, '\n');
+            expect(template('worker.py')).toBe(kept('MEDIA_WORKER').replace(/\r\n/g, '\n'));
+            expect(template('isosurface.py')).toBe(kept('MEDIA_ISOSURFACE').replace(/\r\n/g, '\n'));
+        });
+
+        test('a picture or 3D specialist runs on a computer whose app makes them, and the chat shows the model and offers its files', async () => {
+            // A desktop app that says it makes pictures and 3D models, answering a job with the files the real one sends.
+            const linked = (await post('/devices/link', { hostname: `studio-${Date.now()}`, hardware: { hostname: 'studio', platform: 'win32', cpu: 'Test CPU', cpuThreads: 8, memoryMb: 32768, gpus: [{ name: 'RTX 4060 Ti', memoryMb: 8192 }], gpuMemoryMb: 8192, diskFreeMb: 50000, diskTotalMb: 100000 } })).data;
+            const jobs = [];
+            const ws = new WebSocket(`ws://localhost:${testStartup.port}/devices`);
+            await new Promise((resolve) => {
+                ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'hello', deviceId: linked.device.id, key: linked.key, abilities: ['specialists'] })));
+                ws.addEventListener('message', (event) => {
+                    const message = JSON.parse(event.data);
+                    if (message.type === 'welcome') resolve();
+                    if (message.type !== 'specialist') return;
+                    jobs.push(message.job);
+                    ws.send(JSON.stringify({ id: message.id, type: 'answer', data: { files: [{ name: 'picture.png', data: Buffer.from('png-bytes').toString('base64') }, { name: 'model.glb', data: Buffer.from('glb-bytes').toString('base64') }], size: [78.3, 95, 95.5], watertight: true, seconds: 51.8 } }));
+                });
+            });
+            try {
+                const chat = await newChat({ model: 'qwen2.5-coder:7b', tools: ['make_3d', 'make_picture'] });
+                state.toolPlan = [[['make_3d', { description: 'a white ceramic coffee mug', height_mm: 95 }]]];
+                state.chatCalls.length = 0;
+                await send(chat.id, { content: 'Make me a 3D mug.' });
+                // Offered with the computer it runs on; the job reaches that computer's app as given.
+                expect(state.chatCalls[0].tools.find((tool) => tool.function.name === 'make_3d').function.description).toContain('It runs on studio');
+                expect(jobs).toEqual([{ kind: '3d', prompt: 'a white ceramic coffee mug', height: 95 }]);
+                const told = state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content;
+                expect(told).toMatch(/^Made a 3D model of a white ceramic coffee mug on studio-\d+ in 52 s, shown in the chat's 3D viewer\. It is 78 × 95 × 96 mm \(x × y × z\), watertight\./);
+                // The model is kept with the chat and shown from there; the picture and the model are offered as files.
+                const kept = await ChatAsset.find({ chat: chat.id });
+                expect(kept.map((one) => [one.name, one.kind, one.data.toString()])).toEqual([['a-white-ceramic-coffee.glb', 'glb', 'glb-bytes']]);
+                const reply = (await get(`/chats/${chat.id}`)).data.chat.messages.at(-1);
+                expect(reply.content).toContain(`<Model3D src="/api/v1/chats/${chat.id}/assets/${kept[0].id}" format="glb" fileName="a-white-ceramic-coffee.glb" />`);
+                // Not on a computer that cannot make them.
+                ws.close();
+                await new Promise((resolve) => { setTimeout(resolve, 300); });
+                state.chatCalls.length = 0;
+                state.toolPlan = [];
+                await send(chat.id, { content: 'Another one.' });
+                expect(state.chatCalls.flatMap((call) => (call.tools || []).map((tool) => tool.function.name))).not.toContain('make_3d');
+            } finally {
+                ws.close();
+            }
+        });
+
         test('a specialist turned on in the chat hands its job to the best installed model for it, and is not offered when none is better', async () => {
-            expect(SPECIALISTS.map((one) => one.id)).toEqual(['ask_coder', 'ask_reasoner']);
+            expect(SPECIALISTS.map((one) => one.id)).toEqual(['ask_coder', 'make_picture', 'make_3d', 'ask_reasoner']);
             setModelGuide({ kinds: { coding: { 'qwen2.5 coder 14b': { score: 45, sources: ['swebench'] }, 'qwen2.5 coder 7b': { score: 20, sources: ['swebench'] } }, reasoning: {} } });
             const models = state.models;
             try {
@@ -4773,7 +4829,7 @@ Let me know if you have more questions!`];
                 expect(specialistModel('coding', ['qwen2.5-coder:7b', 'qwen2.5-coder:14b'], 'qwen2.5-coder:14b')).toBeNull();
                 expect(specialistModel('reasoning', ['qwen2.5-coder:14b'], 'qwen2.5-coder:7b')).toBeNull();
                 // The Tools list names the specialists as their own kind, so the page gives each a switch.
-                expect((await get('/skills')).data.tools.filter((tool) => tool.kind === 'specialist').map((tool) => tool.id)).toEqual(['ask_coder', 'ask_reasoner']);
+                expect((await get('/skills')).data.tools.filter((tool) => tool.kind === 'specialist').map((tool) => [tool.id, tool.media])).toEqual([['ask_coder', false], ['make_picture', true], ['make_3d', true], ['ask_reasoner', false]]);
                 state.models = [...models, installed('qwen2.5-coder:14b', 9000)];
                 const chat = await newChat({ model: 'qwen2.5-coder:7b', tools: ['ask_coder', 'ask_reasoner'] });
                 state.chatReply = 'def add(a, b):\n    return a + b';
@@ -7814,6 +7870,8 @@ ${NOTHING_CAME}`);
             // With nothing built, a typed mesh stays; a progress bar with a value is a real figure.
             expect(dropScripts(mug, [{ tool: 'Make an object', failed: 'failed', answer: 'FAILED' }], 'Make a mug')).toContain('<Model3D format="obj">');
             expect(dropScripts('```component\n<ProgressBar value={40} />\n```\n\nForty per cent.', shapes)).toContain('ProgressBar');
+            // A line linking a made file by its bare name goes; a real address stays.
+            expect(dropScripts('Here it is.\n\n[A lighthouse](a-lighthouse.png)\n\nMore at [the site](https://example.com/a.png).', [{ tool: 'Picture specialist', answer: 'Made a picture' }])).toBe('Here it is.\n\nMore at [the site](https://example.com/a.png).');
             expect(dropScripts('Run `npm test`.\n\n```bash\nnpm test\n```', built)).toContain('npm test');
             // An export to another path is named with the one wanted.
             expect(exportsElsewhere('export_stl(r, "./output/arm.stl")\nexport_step(r, "arm.step")\nexport_stl(r, \'/tmp/x.stl\')', 'arm')).toEqual(['arm.step', '/tmp/x.stl']);
@@ -12268,15 +12326,15 @@ describe('Linked devices', () => {
         test('what Mollama installs on a computer is switched in Settings and told to its app, and allowances hold in every chat', async () => {
             const { id, app } = await sharedSetup('installs');
             const mine = async () => (await listed()).find((device) => device.id === id);
-            expect((await mine()).installs).toEqual({ ollama: true, pooling: true, training: true });
+            expect((await mine()).installs).toEqual({ ollama: true, pooling: true, training: true, specialists: true });
             // The app reports what it has; the page reads it with the computer.
             app.ws.send(JSON.stringify({ type: 'installs-state', data: { choices: { ollama: true, pooling: true, training: true }, pooling: { ready: true, mb: 34 } } }));
             for (let tries = 0; tries < 20 && !(await mine()).installed; tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
             expect((await mine()).installed).toMatchObject({ pooling: { ready: true, mb: 34 } });
             const changed = await client.put(`/api/v1/devices/${id}/installs`, { training: false }, any);
-            expect(changed.data).toMatchObject({ installs: { ollama: true, pooling: true, training: false }, told: true });
+            expect(changed.data).toMatchObject({ installs: { ollama: true, pooling: true, training: false, specialists: true }, told: true });
             for (let tries = 0; tries < 20 && app.installs?.training !== false; tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
-            expect(app.installs).toEqual({ ollama: true, pooling: true, training: false });
+            expect(app.installs).toEqual({ ollama: true, pooling: true, training: false, specialists: true });
             expect((await client.put(`/api/v1/devices/${id}/installs`, {}, any)).status).toBe(400);
             // Nobody else may switch it, and a person it is shared with does not see its switches.
             await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any);
