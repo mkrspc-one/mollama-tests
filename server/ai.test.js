@@ -3680,6 +3680,19 @@ Let me know if you have more questions!`];
             expect(usage.models.map((one) => [one.model, one.replies])).toEqual([['qwen2.5-coder:7b', 2], ['llama3.1:8b', 1]]);
             expect((await get('/usage?days=1000')).data.span).toBe(90);
 
+            // A computer that is gone is named by what it was: a rented card with the day it was rented, else a removed computer.
+            const rented = new mongoose.Types.ObjectId();
+            const lost = new mongoose.Types.ObjectId();
+            await Rental.collection.insertOne({ service: 'ai-base', user: new mongoose.Types.ObjectId(), device: rented, card: { gpu: 'RTX 2000 Ada', count: 1 }, startedAt: new Date('2026-12-08T10:57:00Z'), state: 'ended' });
+            for (const device of [rented, lost]) {
+                const other = await newChat({ model: 'qwen2.5-coder:7b' });
+                await Chat.collection.updateOne({ _id: new mongoose.Types.ObjectId(other.id) }, { $set: { device, updatedAt: new Date() }, $push: { messages: reply(500, 'qwen2.5-coder:7b') } });
+            }
+            const names = (await get('/usage?days=7')).data.computers.map((one) => one.name);
+            expect(names).toContain('Rented RTX 2000 Ada, 8 Dec');
+            expect(names).toContain('Removed computer');
+            await Rental.collection.deleteOne({ device: rented });
+
             const owner = client.authenticatedAs;
             await testStartup.loginAsUser(owner === 'admin' ? 'user' : 'admin');
             expect((await get('/usage')).data.totals.replies).toBe(0);
