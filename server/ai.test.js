@@ -13,6 +13,7 @@ import mongoose from 'mongoose';
 import { Server } from '../../server/server.js';
 import { Rental } from '../../server/models/ai.model.js';
 import { Connection } from '../../server/models/user.model.js';
+import { ChatAsset } from '../../server/models/ai.model.js';
 import { setHyperstackFetch, setRunpodFetch, machinePrefix } from '../../server/middleware/ai.middleware.js';
 import { balanceOf, addCredit, charge, settle } from '../../server/controllers/billing.controller.js';
 import { RENTAL_RULES, rentalsOn, rentalsSafeHere, cardKey, rentalPrice, rentalSpent, watchRentals, sweepRentals, compareRentals } from '../../server/controllers/ai.controller.js';
@@ -28,7 +29,8 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, planNeeded, planLine, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, guideKey } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -3180,6 +3182,36 @@ describe('Chat endpoints', () => {
             } finally {
                 state.replyPlan = [];
             }
+        });
+
+        test('a bigger request is planned first: steps from the chat\'s model, a model for each step, and the plan the person runs reaches the model', async () => {
+            expect(planNeeded('What is the capital of France?')).toBe(false);
+            expect(planNeeded('Make me an Excel budget for three people')).toBe(true);
+            expect(planLine([{ title: 'Work out the total', fn: 'calculator' }, { title: 'Make the PDF', skill: 'anthropic-pdf', fn: 'make_file' }])).toMatch(/^The person agreed this plan; follow it step by step: 1\. Work out the total \(using calculator\) 2\. Make the PDF \(with .+, using make_file\)$/);
+            const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+            // A plain request needs no plan, and nothing is asked of a model.
+            state.chatCalls.length = 0;
+            expect((await post(`/chats/${chat.id}/plan`, { content: 'What is the capital of France?' })).data).toEqual({ success: true, needed: false });
+            expect(state.chatCalls).toHaveLength(0);
+            // A bigger one: the model writes the steps; one it cannot read leaves a plan made by rule.
+            state.chatReply = '{"steps":[{"title":"List the costs","skill":"","function":""},{"title":"Make the spreadsheet","skill":"","function":"make_file"}]}';
+            const planned = (await post(`/chats/${chat.id}/plan`, { content: 'Make me an Excel budget for three people' })).data;
+            expect(planned).toMatchObject({ needed: true, written: 'model', model: 'qwen2.5-coder:7b' });
+            expect(planned.steps.map((step) => step.title)).toEqual(['List the costs', 'Make the spreadsheet']);
+            // A function the found skills do not bring is not kept.
+            expect(planned.steps[1].fn).toBeNull();
+            expect(planned.steps[0]).toMatchObject({ kind: 'reasoning', best: { name: 'qwen2.5-coder:7b' } });
+            state.chatReply = 'I would start by listing the costs.';
+            expect((await post(`/chats/${chat.id}/plan`, { content: 'Make me an Excel budget for three people' })).data).toMatchObject({ needed: true, written: 'rule', steps: [{ title: 'Write the answer' }] });
+            expect((await post(`/chats/${chat.id}/plan`, {})).status).toBe(400);
+            state.chatReply = 'A short answer';
+            // Running the plan: it is kept with the message and said to the model after the request.
+            state.chatCalls.length = 0;
+            state.replyPlan = ['Done.'];
+            await send(chat.id, { content: 'Make me an Excel budget for three people', plan: [{ title: 'List the costs' }, { title: 'Make the spreadsheet', fn: 'make_file' }] });
+            expect(state.chatCalls[0].messages.at(-1).content).toContain('The person agreed this plan; follow it step by step: 1. List the costs 2. Make the spreadsheet (using make_file)');
+            expect((await get(`/chats/${chat.id}`)).data.chat.messages.at(-2).content).toBe('Make me an Excel budget for three people');
+            state.replyPlan = [];
         });
 
         test('a hard sum answered from memory with a wrong figure is sent back once to the calculator; a right one, or a date, is not', async () => {
@@ -7208,6 +7240,129 @@ ${NOTHING_CAME}`);
             }
         });
 
+        test('an object described as how it is made is built by Mollama\'s shapes library, kept with the chat as a GLB and shown in colour', async () => {
+            expect(shapeSpecFaults({ name: '', steps: [] }).join(' ')).toMatch(/name is missing[^]*steps is empty/);
+            expect(shapeSpecFaults({ name: 'mug', steps: [{ make: 'body' }, { size: 3 }] })).toEqual(['step 1 makes body but gives no shape.', 'step 2 has neither make nor do.']);
+            setShapesLibrary('print("library")');
+            const uploads = [];
+            process.env.SANDBOX_API_KEY = 'rnd_test';
+            process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
+            process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
+            let printed = `SHAPES ${JSON.stringify({ name: 'mug', size: [104, 84, 95], bodies: 1, watertight: true, volume: 120000, parts: [{ name: 'body', engine: 'cad', size: [84, 84, 95] }], views: 'Front:\n####', warnings: [] })}\n`;
+            setSandboxClient({
+                create: async () => ({ id: 'sbx-shape', status: 'running' }),
+                exec: async (id, line) => {
+                    let events = [{ type: 'exit', exit_code: 0 }];
+                    if (line.includes('timeout')) events = [{ type: 'output', stream: 'stdout', data: printed }, { type: 'exit', exit_code: printed.includes('error') ? 1 : 0 }];
+                    else if (line.startsWith('cd /root/work && find')) events = [{ type: 'output', stream: 'stdout', data: printed.includes('error') ? '' : 'output/mug.glb\noutput/mug.stl\noutput/mug.step\n' }, { type: 'exit', exit_code: 0 }];
+                    return (async function* () { yield* events; })();
+                },
+                upload: async (id, where, data) => { uploads.push({ where, data: Buffer.from(data).toString() }); },
+                download: async (id, where) => ({ data: Buffer.from(`glTF of ${where}`) }),
+                terminate: async () => {}
+            });
+            setFilesFetch(fakeFilesystemOne);
+            try {
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'cadsmith-make-model'] });
+                const steps = [{ make: 'body', shape: 'turned', outline: [[0, 0], [40, 0], [42, 95], [0, 95]], smooth: true, sharp: [2] }, { do: 'hollow', part: 'body', wall: 3, open: ['top'] }];
+                state.chatCalls.length = 0;
+                state.toolPlan = [[['shape_build', { name: 'Mug', steps, materials: { body: { preset: 'ceramic', color: '#f4f1ea' } } }]]];
+                const { events } = await send(chat.id, { content: 'Make me a 3D model of a mug' });
+                expect(state.chatCalls[0].tools.map((tool) => tool.function.name)).toContain('shape_build');
+                const told = state.chatCalls[1].messages.at(-1).content;
+                expect(told).toMatch(/^Built mug and it is now shown in the chat's 3D viewer, in its colours\.\nMeasured: 104 × 84 × 95 mm \(x × y × z\), 1 body, watertight\./);
+                expect(told).toContain('Front:\n####');
+                // The library and the description go to the sandbox as files; nothing the model wrote is run as code.
+                expect(uploads.some((one) => one.where.endsWith('mollama_shapes.py') && one.data === 'print("library")')).toBe(true);
+                expect(JSON.parse(uploads.find((one) => one.where.endsWith('spec.json')).data)).toMatchObject({ name: 'mug', steps, materials: { body: { preset: 'ceramic' } } });
+                // The GLB is kept with the chat and shown from there; only its owner can read it.
+                const asset = await ChatAsset.findOne({ chat: chat.id });
+                expect(asset).toMatchObject({ name: 'mug.glb', kind: 'glb' });
+                const reply = events.at(-1).reply.content;
+                expect(reply).toContain(`<Model3D src="/api/v1/chats/${chat.id}/assets/${asset.id}" format="glb" fileName="mug.glb" />`);
+                const read = await get(`/chats/${chat.id}/assets/${asset.id}`);
+                expect(read.status).toBe(200);
+                expect(read.headers['content-type']).toContain('model/gltf-binary');
+                const owner = client.authenticatedAs;
+                await testStartup.loginAsUser(owner === 'admin' ? 'user' : 'admin');
+                expect((await get(`/chats/${chat.id}/assets/${asset.id}`)).status).toBe(404);
+                await testStartup.loginAsUser(owner || 'user');
+                // A step the library cannot make comes back named.
+                printed = `SHAPES ${JSON.stringify({ error: 'step 2 (body): hollow needs wall.' })}\n`;
+                state.chatCalls.length = 0;
+                state.toolPlan = [[['shape_build', { name: 'mug', steps }]]];
+                await send(chat.id, { content: 'again' });
+                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^FAILED: nothing was made\. step 2 \(body\): hollow needs wall\./);
+                // Deleting the chat deletes what it kept.
+                await client.delete(`/api/v1/chats/${chat.id}`);
+                expect(await ChatAsset.countDocuments({ chat: chat.id })).toBe(0);
+            } finally {
+                state.toolPlan = [];
+                setShapesLibrary(null);
+                setSandboxClient(null);
+                delete process.env.SANDBOX_API_KEY;
+                delete process.env.SANDBOX_WORKSPACE_ID;
+                delete process.env.SANDBOX_SNAPSHOT;
+            }
+        });
+
+        test('a Word, Excel, PowerPoint or PDF file is made from a filled-in form by a fixed builder, never a program the model writes', async () => {
+            expect(fileFormFaults({ kind: 'csv', name: 'x' })).toEqual(['kind must be docx, xlsx, pptx or pdf.']);
+            expect(fileFormFaults({ kind: 'docx', name: '' }).join(' ')).toMatch(/name is missing[^]*blocks is empty/);
+            expect(fileFormFaults({ kind: 'xlsx', name: 'budget', sheets: [{ name: 'Budget', rows: [] }] })[0]).toMatch(/^sheets has no rows/);
+            expect(fileFormFaults({ kind: 'docx', name: 'n', blocks: [{ type: 'table', rows: [] }] })).toEqual(['block 1 is a table with no rows.']);
+            expect(fileFormFaults({ kind: 'pptx', name: 'deck', slides: [{ title: 'Why' }] })).toEqual([]);
+            expect(fileFormName('Move out notice.docx', 'docx')).toBe('Move-out-notice.docx');
+            expect(fileFormName('../../etc', 'pdf')).toBe('etc.pdf');
+
+            const uploads = [];
+            let lines = [];
+            process.env.SANDBOX_API_KEY = 'rnd_test';
+            process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
+            process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
+            setSandboxClient({
+                create: async () => ({ id: 'sbx-form', status: 'running' }),
+                exec: async (id, line) => {
+                    lines.push(line);
+                    let events = [{ type: 'exit', exit_code: 0 }];
+                    if (line.includes('timeout')) events = [{ type: 'output', stream: 'stdout', data: 'made notice.docx\n' }, { type: 'exit', exit_code: 0 }];
+                    else if (line.startsWith('cd /root/work && find')) events = [{ type: 'output', stream: 'stdout', data: 'notice.docx\nspec.json\n' }, { type: 'exit', exit_code: 0 }];
+                    return (async function* () { yield* events; })();
+                },
+                upload: async (id, where, data) => { uploads.push({ where, data: Buffer.from(data).toString() }); },
+                download: async (id, where) => ({ data: Buffer.from(`content of ${where}`) }),
+                terminate: async () => {}
+            });
+            setFilesFetch(fakeFilesystemOne);
+            try {
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'anthropic-docx'] });
+                state.chatCalls.length = 0;
+                state.toolPlan = [[['make_file', { kind: 'docx', name: 'notice', title: 'Notice to end tenancy', blocks: [{ type: 'paragraph', text: 'I am moving out of flat 4B on 31 March.' }, { type: 'table', rows: [['Item', 'Date'], ['Keys returned', '31 March']] }] }]]];
+                const { events } = await send(chat.id, { content: 'Write a one-page Word letter giving my landlord notice' });
+                expect(state.chatCalls[0].tools.map((tool) => tool.function.name)).toContain('make_file');
+                const told = state.chatCalls[1].messages.at(-1).content;
+                expect(told).toMatch(/^Made notice\.docx \(a Word document, 2 blocks\)\. The user sees it in the chat\./);
+                // The builder is the fixed one, and the model's form reaches it as data.
+                const spec = uploads.find((one) => one.where.endsWith('spec.json'));
+                expect(JSON.parse(spec.data)).toMatchObject({ kind: 'docx', name: 'notice', title: 'Notice to end tenancy' });
+                expect(uploads.some((one) => one.data.includes("spec = json.load(open('spec.json'"))).toBe(true);
+                expect(events.at(-1).reply.steps.some((step) => step.save?.names?.includes('notice.docx'))).toBe(true);
+                // A form with nothing in it is refused before anything runs.
+                lines = [];
+                state.chatCalls.length = 0;
+                state.toolPlan = [[['make_file', { kind: 'xlsx', name: 'budget' }]]];
+                await send(chat.id, { content: 'and a spreadsheet' });
+                expect(state.chatCalls[1].messages.at(-1).content).toMatch(/^Nothing was made\. sheets has no rows/);
+                expect(lines.some((line) => line.includes('timeout'))).toBe(false);
+            } finally {
+                state.toolPlan = [];
+                setSandboxClient(null);
+                delete process.env.SANDBOX_API_KEY;
+                delete process.env.SANDBOX_WORKSPACE_ID;
+                delete process.env.SANDBOX_SNAPSHOT;
+            }
+        });
+
         test('CadSmith scripts are run on the chat\'s computer, measured, shown in the 3D viewer and offered for saving; a drawing is read for Hairline; an office file is checked', async () => {
             const facts = (models, more = {}) => `CAD ${JSON.stringify({ status: null, models, parts: 0, preview: 'cad-preview.obj', note: '', ...more })}\n`;
             const solid = { file: 'bracket.stl', triangles: 3080, bodies: 1, size: [80, 40, 36], watertight: true, volume: 25859.571 };
@@ -8927,14 +9082,20 @@ ${NOTHING_CAME}`);
                 if (last.startsWith('ALL STEPS ARE DONE')) return 'The answer.';
                 return 'Some work.';
             };
-            const made = await project(plan);
-            const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
-            expect(run.status).toBe('done');
-            // find is reviewed by its manager, write by the fact-checker, sum by the master.
-            expect(systems.find).toContain('MODEL SCORES of these models');
-            expect(systems.find).toMatch(/qwen2\.5-coder:7b ~\d+/);
-            expect(systems.write).not.toContain('MODEL SCORES');
-            expect(systems.sum).toContain('MODEL SCORES of these models');
+            // The scores come from the public boards of the model guide.
+            setModelGuide({ kinds: { reasoning: { [guideKey(MODEL)]: { score: 62, sources: ['huggingface'] }, [guideKey('custom-thing:latest')]: { score: 41, sources: ['huggingface'] } } } });
+            try {
+                const made = await project(plan);
+                const run = await finished((await post(`/arena/projects/${made.id}/runs`, {})).data.run.id);
+                expect(run.status).toBe('done');
+                // find is reviewed by its manager, write by the fact-checker, sum by the master.
+                expect(systems.find).toContain('MODEL SCORES of these models');
+                expect(systems.find).toMatch(/qwen2\.5-coder:7b 62/);
+                expect(systems.write).not.toContain('MODEL SCORES');
+                expect(systems.sum).toContain('MODEL SCORES of these models');
+            } finally {
+                setModelGuide(null);
+            }
         });
 
         test('a reviewer step connected after a step reviews it instead of the master, and a group\'s manager reviews its own steps', async () => {
@@ -14546,50 +14707,71 @@ describe('Model scores', () => {
         expect(shortScores('gamma:12b')).toMatchObject({ estimated: true, from: expect.arrayContaining(['beta:12b']) });
     });
 
-    test('the master\'s table holds only the models named, best first for each kind, within its budget', () => {
-        const table = scoresTable(['alpha:8b', 'beta:12b', 'alpha:4b']);
-        expect(table).toContain('MODEL SCORES of these models');
-        expect(table).toContain('- using skills: alpha:8b 90, alpha:4b ~85, beta:12b 30');
-        expect(table).toContain('- calling functions: beta:12b 90, alpha:8b 40');
-        expect(table).not.toContain('alpha:14b');
-        // A kind only one model has is left out; one model alone gets no table.
-        expect(table).not.toContain('reviewing');
-        expect(scoresTable(['alpha:8b'])).toBe('');
-        expect(scoresTable(['alpha:8b', 'beta:12b'], 300).length).toBeLessThanOrEqual(300);
-        expect(scoresTable(['alpha:8b', 'beta:12b'], 300)).toContain('using skills');
-        expect(scoresTable(['alpha:8b', 'beta:12b'], 300)).not.toContain('building figures');
+    const GUIDE = {
+        sources: { aider: 3 },
+        kinds: {
+            coding: { 'alpha 8b': { score: 90, sources: ['aider'], open: true }, 'beta 12b': { score: 30, sources: ['aider'], open: true }, 'alpha 14b': { score: 95, sources: ['aider'], open: true } },
+            reasoning: { 'alpha 8b': { score: 40, sources: ['huggingface'], open: true }, 'beta 12b': { score: 85, sources: ['huggingface'], open: true } },
+            vision: { 'alpha 8b': { score: 70, sources: ['openvlm'], open: true } }
+        }
+    };
+
+    test('the master\'s table holds only the models named, best first for each kind on the public boards, within its budget', () => {
+        setModelGuide(GUIDE);
+        try {
+            const table = scoresTable(['alpha:8b', 'beta:12b', 'gamma:4b']);
+            expect(table).toContain('MODEL SCORES of these models from public benchmarks');
+            expect(table).toContain('- writing code and scripts: alpha:8b 90, beta:12b 30');
+            expect(table).toContain('- reasoning: beta:12b 85, alpha:8b 40');
+            expect(table).not.toContain('alpha:14b');
+            expect(table).not.toContain('gamma');
+            // A kind only one model has is left out; one model alone gets no table; no guide, no table.
+            expect(table).not.toContain('reading pictures');
+            expect(scoresTable(['alpha:8b'])).toBe('');
+            expect(scoresTable(['alpha:8b', 'beta:12b'], 300).length).toBeLessThanOrEqual(300);
+            setModelGuide(null);
+            expect(scoresTable(['alpha:8b', 'beta:12b'])).toBe('');
+        } finally {
+            setModelGuide(null);
+        }
     });
 
-    test('the plan checker warns of a step whose model scores low for its work, naming a better one in reach', () => {
-        expect(stepKinds({ acts: 'worker', skills: ['hairline-hairline-create', 'marketing-copywriting'], tools: ['t1'], permissions: [] })).toEqual(['builds', 'skills', 'functions']);
-        expect(stepKinds({ acts: 'manager', skills: ['x'] })).toEqual(['reviewing']);
-        expect(stepKinds({ acts: 'worker', skills: [], tools: [], permissions: ['act'] })).toEqual(['functions']);
-        const warnings = arenaScoreWarnings([
-            { id: 'a', acts: 'worker', model: 'beta:12b', skills: ['marketing-copywriting'], tools: [], permissions: [] },
-            { id: 'b', acts: 'worker', model: 'alpha:8b', skills: ['cadsmith-make-model'], tools: [], permissions: ['act'] },
-            { id: 'c', acts: 'worker', model: 'alpha:8b', skills: ['marketing-copywriting'], tools: [], permissions: [] },
-            { id: 'd', acts: 'checkpoint', model: '', skills: [], tools: [], permissions: [] }
-        ], ['alpha:14b']);
-        expect(warnings.a).toEqual(['beta:12b scores 30 of 100 for using skills in Mollama\'s benchmarks. alpha:8b scores 90.']);
-        expect(warnings.b).toEqual([
-            'alpha:8b scores 20 of 100 for building figures and 3D models in Mollama\'s benchmarks. beta:12b scores 80.',
-            'alpha:8b scores 40 of 100 for calling functions in Mollama\'s benchmarks. alpha:14b scores 100.'
-        ]);
-        expect(warnings.c).toBeUndefined();
-        expect(warnings.d).toBeUndefined();
-        // An estimated score says so.
-        // An estimated score says so, and with nothing better in reach the warning says that too.
-        expect(arenaScoreWarnings([{ id: 'e', acts: 'worker', model: 'beta:6b', skills: ['x'], tools: [], permissions: [] }]).e[0]).toBe('beta:6b scores 25 of 100 for using skills (estimated) in Mollama\'s benchmarks. None of your other models scores clearly better.');
+    test('the plan checker warns of a step whose model ranks low on the public boards for its work, naming a better one in reach', () => {
+        expect(stepKinds({ acts: 'worker', skills: ['hairline-hairline-create', 'marketing-copywriting'], tools: [], permissions: [] })).toEqual(['coding', 'reasoning']);
+        expect(stepKinds({ acts: 'manager', skills: ['x'] })).toEqual(['reasoning']);
+        expect(stepKinds({ acts: 'worker', skills: [], tools: ['run_program'], files: ['shot.png'] })).toEqual(['coding', 'vision']);
+        setModelGuide(GUIDE);
+        try {
+            const warnings = arenaScoreWarnings([
+                { id: 'a', acts: 'worker', model: 'beta:12b', skills: ['cadsmith-make-model'], tools: [], permissions: [] },
+                { id: 'b', acts: 'reviewer', model: 'alpha:8b', skills: [], tools: [], permissions: [] },
+                { id: 'c', acts: 'worker', model: 'gamma:4b', skills: ['cadsmith-make-model'], tools: [], permissions: [] },
+                { id: 'd', acts: 'checkpoint', model: '', skills: [], tools: [], permissions: [] }
+            ], ['alpha:14b']);
+            expect(warnings.a).toEqual(['beta:12b scores 30 of 100 for writing code and scripts on public benchmarks. alpha:14b scores 95.']);
+            expect(warnings.b).toEqual(['alpha:8b scores 40 of 100 for reasoning on public benchmarks. beta:12b scores 85.']);
+            // A model no board lists gets no warning.
+            expect(warnings.c).toBeUndefined();
+            expect(warnings.d).toBeUndefined();
+            expect(arenaScoreWarnings([{ id: 'e', acts: 'worker', model: 'beta:12b', skills: ['cadsmith-make-model'], tools: [], permissions: [] }]).e[0]).toBe('beta:12b scores 30 of 100 for writing code and scripts on public benchmarks. None of your other models scores clearly better.');
+        } finally {
+            setModelGuide(null);
+        }
     });
 
     test('POST /models/scores gives each model\'s scores, the table and the warnings', async () => {
-        await testStartup.loginAsUser('user');
-        const response = await client.post('/api/v1/models/scores', { models: ['alpha:8b', 'beta:12b'], steps: [{ id: 'a', acts: 'worker', model: 'beta:12b', skills: ['copy'], tools: [], permissions: [] }] });
-        expect(response.status).toBe(200);
-        expect(response.data.scores['alpha:8b']).toMatchObject({ overall: 70, estimated: false });
-        expect(response.data.table).toContain('alpha:8b 90');
-        expect(response.data.warnings.a[0]).toContain('beta:12b scores 30');
-        expect((await client.post('/api/v1/models/scores', { models: 'no' }, { validateStatus: () => true })).status).toBe(400);
+        setModelGuide(GUIDE);
+        try {
+            await testStartup.loginAsUser('user');
+            const response = await client.post('/api/v1/models/scores', { models: ['alpha:8b', 'beta:12b'], steps: [{ id: 'a', acts: 'worker', model: 'beta:12b', skills: ['cadsmith-make-model'], tools: [], permissions: [] }] });
+            expect(response.status).toBe(200);
+            expect(response.data.scores['alpha:8b']).toMatchObject({ overall: 70, estimated: false });
+            expect(response.data.table).toContain('alpha:8b 90');
+            expect(response.data.warnings.a[0]).toContain('beta:12b scores 30');
+            expect((await client.post('/api/v1/models/scores', { models: 'no' }, { validateStatus: () => true })).status).toBe(400);
+        } finally {
+            setModelGuide(null);
+        }
     });
 
     test('the committed scores file has every round\'s models with their kinds, and estimates marked', () => {
