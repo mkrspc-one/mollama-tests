@@ -27,7 +27,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -112,6 +112,7 @@ describe('Ollama error mapping', () => {
         [{ error: 'write /models/blob: no space left on device' }, 'DISK_FULL', 422],
         [{ error: 'registry.ollama.ai/library/tiny does not support tools' }, 'NO_TOOL_SUPPORT', 422],
         [{ error: 'input exceeds the maximum context length' }, 'TOO_LONG', 422],
+        [{ error: 'no user query found in messages' }, 'TOO_LONG', 422],
         [{ error: 'pull failed: unexpected EOF' }, 'DOWNLOAD_INTERRUPTED', 502],
         [{ error: 'boom' }, 'UNKNOWN', 502],
         [undefined, 'UNKNOWN', 502]
@@ -6601,6 +6602,36 @@ ${NOTHING_CAME}`);
             expect(cardContext(9300, 200, 8188)).toBeNull();
             expect(cardContext(5200, null, 8188)).toBeNull();
             expect(cardContext(5200, 150, 0)).toBeNull();
+            // References: an object's form is read from a mesh, whichever way up it lies, and several are told together.
+            const bar = [];
+            for (let x = 0; x <= 100; x += 5) for (const y of [-5, 5]) for (const z of [-2, 2]) bar.push([z, x, x < 50 ? y : y / 2]);
+            expect(shapeOf(bar)).toEqual({ proportions: [100, 10, 4], along: [100, 100, 100, 100, 50, 50, 50, 50] });
+            expect(shapeOf([[0, 0, 0]])).toBeNull();
+            const stl = Buffer.alloc(84 + 50 * 4);
+            stl.writeUInt32LE(4, 80);
+            [[0, 0, 0], [10, 0, 0], [0, 4, 0]].forEach((corner, at) => corner.forEach((value, axis) => stl.writeFloatLE(value, 84 + 12 + at * 12 + axis * 4)));
+            expect(stlPoints(stl).slice(0, 2)).toEqual([[0, 0, 0], [10, 0, 0]]);
+            expect(stlPoints(Buffer.from('solid a\n facet\n  vertex 1 2 3\n  vertex 4.5 0 -1e1\n'))).toEqual([[1, 2, 3], [4.5, 0, -10]]);
+            const catalogue = [{ id: 'a', name: 'Ceiling Fan', tags: ['fan'] }, { id: 'b', name: 'Wine Bottles 01', tags: ['glass'] }, { id: 'c', name: 'Bleach Bottle', tags: ['plastic', 'water'] }, { id: 'd', name: 'Table', tags: ['bottle'] }];
+            expect(referenceNames('water bottle', catalogue).map((one) => one.id)).toEqual(['c', 'b']);
+            expect(referenceNames('seesaw', catalogue)).toEqual([]);
+            const told = referenceText([{ name: 'One', source: 'Poly Haven', form: { proportions: [100, 40, 40], along: [100, 100, 100, 100, 100, 90, 60, 30] } }, { name: 'Two', source: 'Wikimedia Commons', form: { proportions: [100, 25, 20], along: [80, 100, 100, 100, 100, 100, 100, 80] } }]);
+            expect(told).toMatch(/^REFERENCES: 2 real models of this kind, measured for you \(Poly Haven, Wikimedia Commons\)\. They are for understanding the form\. The user does not see them and they are not what you build/);
+            expect(told).toContain('- One: its length, width and thickness are as 100 : 40 : 40.');
+            expect(told).toContain('What they share: 2.5 to 4 times longer than wide, 2.5 to 5 times longer than thick.');
+            expect(referenceText([])).toBe('');
+            // A guessed build123d call is answered with the real one.
+            expect(cadCallHelp("TypeError: Cylinder.__init__() got an unexpected keyword argument 'diameter'")).toContain('Cylinder is written: Cylinder(radius, height).');
+            expect(cadCallHelp("NameError: name 'Cube' is not defined")).toContain('build123d has no Cube. Write: Box(side, side, side).');
+            expect(cadCallHelp("AttributeError: 'BuildPart' has no attribute 'translate'")).toContain('its solid is its .part. There is no .translate() here. Write: Pos(x, y, z) * shape.');
+            expect(cadCallHelp('ValueError: something else')).toBe('');
+            // A build or change call given under other names is read as the names the functions take.
+            expect(alignBuild({ script: 'x = 1' }).code).toBe('x = 1');
+            expect(alignBuild({ changes: [{ line: 4, new: 'y = 2' }] }).change).toEqual([{ lines: '4', replace: 'y = 2' }]);
+            expect(alignBuild({ change: { old: 'a', new: 'b' } }).change).toEqual([{ find: 'a', replace: 'b' }]);
+            expect(alignBuild({ change: '[{"lines":"2-3","replace":"z"}]' }).change).toEqual([{ lines: '2-3', replace: 'z' }]);
+            expect(alignBuild({ lines: '7', replace: 'q' }).change).toEqual([{ lines: '7', replace: 'q' }]);
+            expect(alignBuild({ change: [{ lines: '1', replace: 'a' }], code: 'k' })).toEqual({ change: [{ lines: '1', replace: 'a' }], code: 'k' });
             // Qwen 3 with thinking off gets its makers' non-thinking sampling; with thinking on, Ollama's own settings.
             expect(samplingFor('qwen3:14b', false)).toEqual({ temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0 });
             expect(samplingFor('qwen3:14b', true)).toEqual({});
