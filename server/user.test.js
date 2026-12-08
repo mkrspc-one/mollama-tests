@@ -23,6 +23,31 @@ describe('User Comprehensive Tests', () => {
         await testStartup.cleanup();
     }, 30000);
 
+    describe('GET /api/v1/users/public', () => {
+        test('shows names and usernames, never emails or roles, and finds a person by a whole email only', async () => {
+            await testStartup.loginAsUser('admin');
+            const me = (await client.get('/api/v1/auth/me')).data;
+            const own = me.user || me.data || me;
+            await testStartup.loginAsUser('user');
+            const listed = await client.get('/api/v1/users/public?limit=50');
+            expect(listed.status).toBe(200);
+            const users = listed.data.users || listed.data.data || [];
+            expect(users.length).toBeGreaterThan(0);
+            for (const one of users) {
+                expect(one.email).toBeUndefined();
+                expect(one.roles).toBeUndefined();
+                expect(one.username).toBeTruthy();
+            }
+            const whole = await client.get(`/api/v1/users/public?filter_email=${encodeURIComponent(own.email)}`);
+            expect((whole.data.users || []).map((one) => one.username)).toContain(own.username);
+            const part = await client.get(`/api/v1/users/public?search=${encodeURIComponent(String(own.email).split('@')[1])}`);
+            expect((part.data.users || []).map((one) => one.username)).not.toContain(own.username);
+            const hidden = await client.get('/api/v1/users/public?filter_password=x&filter_active=false');
+            expect(hidden.status).toBe(200);
+            expect((hidden.data.users || []).length).toBeGreaterThan(0);
+        });
+    });
+
     describe('User Controller - Get All Users', () => {
         describe('GET /api/v1/users - Success Cases', () => {
             test('should get all users as admin', async () => {

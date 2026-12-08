@@ -38,7 +38,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', userData);
+                const response = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
 
                 expect(response.status).toBe(201);
                 expect(response.data.success).toBe(true);
@@ -60,7 +60,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 await testStartup.loginAsUser('owner');
-                const response = await client.post('/api/v1/auth/signup', userData);
+                const response = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
 
                 expect(response.status).toBe(201);
                 expect(response.data.success).toBe(true);
@@ -78,13 +78,29 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', userData);
+                const response = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
 
                 expect(response.status).toBe(201);
                 expect(response.data.success).toBe(true);
                 // Should have USER role assigned, ADMIN pending approval
                 expect(response.data.user.roles).toContain('USER');
                 expect(response.data.meta.pendingRoles).toContain('ADMIN');
+            });
+        });
+
+        describe('POST /api/v1/auth/signup - Terms', () => {
+            test('a person signing up must agree to the Terms, and the agreement is kept', async () => {
+                const stamp = Date.now();
+                const userData = { firstName: 'Terms', lastName: 'Reader', username: 'terms_' + stamp, email: `terms.${stamp}@example.com`, password: 'SecurePass123!' };
+                client.clearCookies();
+                const refused = await client.post('/api/v1/auth/signup', userData);
+                expect(refused.status).toBe(400);
+                expect(refused.data.code).toBe('TERMS_NOT_ACCEPTED');
+                const made = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
+                expect(made.status).toBe(201);
+                const stored = await User.findOne({ username: userData.username }).lean();
+                expect(stored.termsAcceptedAt).toBeInstanceOf(Date);
+                expect(stored.termsVersion).toBeTruthy();
             });
         });
 
@@ -97,7 +113,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', invalidData);
+                const response = await client.post('/api/v1/auth/signup', { ...invalidData, acceptTerms: true });
                 
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
@@ -113,7 +129,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', invalidData);
+                const response = await client.post('/api/v1/auth/signup', { ...invalidData, acceptTerms: true });
                 
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
@@ -129,7 +145,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', invalidData);
+                const response = await client.post('/api/v1/auth/signup', { ...invalidData, acceptTerms: true });
                 
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
@@ -145,7 +161,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', invalidData);
+                const response = await client.post('/api/v1/auth/signup', { ...invalidData, acceptTerms: true });
                 
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
@@ -163,7 +179,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
 
                 // Create first user
                 client.clearCookies();
-                const firstResponse = await client.post('/api/v1/auth/signup', userData);
+                const firstResponse = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 expect(firstResponse.status).toBe(201);
 
                 // Try to create second user with same email
@@ -172,7 +188,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                     username: `seconduser${timestamp}`
                 };
 
-                const response = await client.post('/api/v1/auth/signup', duplicateData);
+                const response = await client.post('/api/v1/auth/signup', { ...duplicateData, acceptTerms: true });
                 
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
@@ -189,7 +205,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
 
                 // Create first user
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
 
                 // Try to create second user with same username
                 const duplicateData = {
@@ -197,7 +213,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                     email: `second.${Date.now()}@example.com`
                 };
 
-                const response = await client.post('/api/v1/auth/signup', duplicateData);
+                const response = await client.post('/api/v1/auth/signup', { ...duplicateData, acceptTerms: true });
                 
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
@@ -235,7 +251,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
             };
 
             client.clearCookies();
-            const response = await client.post('/api/v1/auth/signup', userData);
+            const response = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
             testUser = { ...userData, id: response.data.user.id };
         });
 
@@ -339,7 +355,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Login to get cookie-based authentication
                 const loginData = {
@@ -1087,6 +1103,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 
                 const signupPromises = Array(3).fill().map((_, i) => 
                     client.post('/api/v1/auth/signup', {
+                acceptTerms: true,
                         firstName: 'Rapid',
                         lastName: 'Test',
                         username: `rapidtest${i}_${Date.now()}`,
@@ -1125,7 +1142,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', noSqlInjectionData);
+                const response = await client.post('/api/v1/auth/signup', { ...noSqlInjectionData, acceptTerms: true });
                 
                 // Should be rejected due to validation - email must be string, not object
                 expect(response.status).toBe(400);
@@ -1143,7 +1160,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', specialCharsData);
+                const response = await client.post('/api/v1/auth/signup', { ...specialCharsData, acceptTerms: true });
                 
                 // Should succeed - MongoDB stores these as literal strings
                 expect(response.status).toBe(201);
@@ -1165,7 +1182,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                const response = await client.post('/api/v1/auth/signup', invalidData);
+                const response = await client.post('/api/v1/auth/signup', { ...invalidData, acceptTerms: true });
                 expect(response.status).toBe(400);
                 expect(response.data.success).toBe(false);
             });
@@ -1183,7 +1200,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
 
                 // Now try concurrent logins
                 const loginData = {
@@ -1258,7 +1275,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 client.clearCookies();
                 
                 // Signup should work without CSRF (exempt)
-                const signupResponse = await client.post('/api/v1/auth/signup', userData);
+                const signupResponse = await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 expect(signupResponse.status).toBe(201);
                 
                 // Clear and try login without CSRF token
@@ -1348,7 +1365,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Get initial cookies
                 const initialCookies = client.getCookiesAsObject();
@@ -1380,7 +1397,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Store the original refresh token
                 const originalCookies = client.getCookiesAsObject();
@@ -1415,7 +1432,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Store original tokens
                 const originalCookies = client.getCookiesAsObject();
@@ -1460,7 +1477,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Get refresh token and decode it
                 const cookies = client.getCookiesAsObject();
@@ -1486,7 +1503,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Get original token and extract familyId
                 const originalCookies = client.getCookiesAsObject();
@@ -1521,7 +1538,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
                 };
 
                 client.clearCookies();
-                await client.post('/api/v1/auth/signup', userData);
+                await client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
                 
                 // Get family from signup
                 const signupCookies = client.getCookiesAsObject();
@@ -1568,6 +1585,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
             it('should reject a body whose values are all null', async () => {
                 client.clearCookies();
                 const response = await client.post('/api/v1/auth/signup', {
+                acceptTerms: true,
                     firstName: null,
                     lastName: null,
                     email: null
@@ -1905,6 +1923,7 @@ describe('Authentication Layer - Comprehensive Tests', () => {
             client.authenticatedAs = null;
             const stamp = Date.now();
             const response = await client.post('/api/v1/auth/signup', {
+                acceptTerms: true,
                 firstName: 'Stage', lastName: 'Visitor', username: 'stage_' + stamp,
                 email: `stage.${stamp}@example.com`, password: 'SecurePass123!'
             });

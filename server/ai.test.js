@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4776,6 +4776,26 @@ Let me know if you have more questions!`];
             const template = (file) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'server', 'templates', 'specialists', file), 'utf8').replace(/\r\n/g, '\n');
             expect(template('worker.py')).toBe(kept('MEDIA_WORKER').replace(/\r\n/g, '\n'));
             expect(template('isosurface.py')).toBe(kept('MEDIA_ISOSURFACE').replace(/\r\n/g, '\n'));
+        });
+
+        test('a paid job that outlasts runsync is read until it ends', async () => {
+            const was = { key: process.env.RUNPOD_API_KEY, endpoint: process.env.RUNPOD_SPECIALIST_ENDPOINT };
+            process.env.RUNPOD_API_KEY = 'test-key';
+            process.env.RUNPOD_SPECIALIST_ENDPOINT = 'test-endpoint';
+            const asked = [];
+            const answers = [{ id: 'job-1', status: 'IN_QUEUE' }, { id: 'job-1', status: 'IN_PROGRESS' }, { id: 'job-1', status: 'COMPLETED', executionTime: 41200, output: { files: ['model.glb'] } }];
+            setServerlessFetch(async (url) => { asked.push(url); return { ok: true, status: 200, json: async () => answers.shift() }; }, 1);
+            try {
+                const made = await runServerless({ kind: '3d', prompt: 'a duck', height: 100 });
+                expect(made).toMatchObject({ files: ['model.glb'], billedSeconds: 42 });
+                expect(asked[0]).toMatch(/\/test-endpoint\/runsync$/);
+                expect(asked.slice(1)).toEqual(['https://api.runpod.ai/v2/test-endpoint/status/job-1', 'https://api.runpod.ai/v2/test-endpoint/status/job-1']);
+            } finally {
+                setServerlessFetch(null);
+                process.env.RUNPOD_API_KEY = was.key;
+                if (was.endpoint === undefined) delete process.env.RUNPOD_SPECIALIST_ENDPOINT; else process.env.RUNPOD_SPECIALIST_ENDPOINT = was.endpoint;
+                if (was.key === undefined) delete process.env.RUNPOD_API_KEY;
+            }
         });
 
         test('a picture or 3D specialist runs on a computer whose app makes them, and the chat shows the model and offers its files', async () => {

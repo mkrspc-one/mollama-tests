@@ -259,7 +259,7 @@ class TestStartup {
             // Login as owner to create user with any role
             await this.loginAsUser('owner');
             
-            const response = await this.client.post('/api/v1/auth/signup', userData);
+            const response = await this.client.post('/api/v1/auth/signup', { ...userData, acceptTerms: true });
             
             const mutableUser = {
                 id: response.data.user.id,
