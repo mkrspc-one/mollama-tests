@@ -3362,6 +3362,10 @@ Let me know if you have more questions!`];
             expect(runawayAt(`Intro.\n${line.repeat(6)}`)).toBe(`Intro.\n${line}`.length);
             expect(runawayAt(`Intro.\n${line.repeat(5)}The sky is`)).toBe(`Intro.\n${line}`.length);
             expect(runawayAt('| Yes | Yes |\n'.repeat(10))).toBe(-1);
+            // A few characters written a hundred times over (r9: "40, " inside a call written as text) end it too.
+            expect(runawayAt(`"r": [${'40, '.repeat(400)}`)).toBe('"r": [40, '.length);
+            expect(runawayAt(`${'40, '.repeat(50)}`)).toBe(-1);
+            expect(runawayAt(`Line\n${'-'.repeat(300)}`)).toBe(-1);
             expect(runawayAt(`WORD9\n${'word9\n'.repeat(300)}word`)).toBe('WORD9\nword9\n'.length);
             expect(runawayAt(`${line}${line}A different ending, not a loop.`)).toBe(-1);
             state.chatReply = `Intro. ${line.repeat(30)}`;
@@ -4190,7 +4194,6 @@ Let me know if you have more questions!`];
         ButtonGroup: [],
         FloatingActionButton: ['icon', 'color', 'size', 'position', 'badge', 'badgeColor', 'draggable', 'send'],
         ProgressBar: ['value', 'max', 'label', 'showPercentage', 'color', 'size', 'striped', 'animated'],
-        CircularProgress: ['size', 'color'],
         Data: ['src', 'variant', 'key', 'label', 'as', 'colors'],
         Chart: ['src', 'kind', 'x', 'y', 'series', 'size', 'title', 'unit', 'emphasis', 'height'],
         Flow: ['height', 'arrange', 'minimap', 'background', 'id', 'label', 'color', 'shape', 'size', 'weight', 'align', 'width', 'x', 'y', 'group', 'source', 'target', 'type', 'arrow', 'start', 'dashed', 'animated', 'labelsize', 'labelbg', 'from', 'to', 'bend', 'corner', 'collapsible', 'collapsed'],
