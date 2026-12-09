@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4773,9 +4773,9 @@ Let me know if you have more questions!`];
             // whether it ran on the person's card or on Mollama's.
             const desktop = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'desktop', 'electron', 'main.js'), 'utf8');
             const kept = (name) => desktop.slice(desktop.indexOf(`const ${name} = String.raw\``) + `const ${name} = String.raw\``.length, desktop.indexOf('`;', desktop.indexOf(`const ${name} = String.raw\``)));
-            const template = (file) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'server', 'templates', 'specialists', file), 'utf8').replace(/\r\n/g, '\n');
-            expect(template('worker.py')).toBe(kept('MEDIA_WORKER').replace(/\r\n/g, '\n'));
-            expect(template('isosurface.py')).toBe(kept('MEDIA_ISOSURFACE').replace(/\r\n/g, '\n'));
+            const template = (file) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'server', 'templates', 'specialists', file), 'utf8').replace(/\r/g, '');
+            expect(template('worker.py')).toBe(kept('MEDIA_WORKER').replace(/\r/g, ''));
+            expect(template('isosurface.py')).toBe(kept('MEDIA_ISOSURFACE').replace(/\r/g, ''));
         });
 
         test('a paid job that outlasts runsync is read until it ends', async () => {
@@ -4879,6 +4879,36 @@ Let me know if you have more questions!`];
                 expect(sent).not.toContain('SKILL: Skill Map');
                 expect(state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content).toContain(`(the coding specialist), working by ${library.name}, answered`);
                 expect(specialistSkills({ owner: guided.owner, skills: [], messages: [] }, [library.name])).toEqual([]);
+                // Any model may be chosen: every size the library offers and every model already on a computer, with no score
+                // where no board lists it, and never an embedding model.
+                const every = everyChoice('coding', [{ name: 'tinycoder', capabilities: ['tools'], sizes: ['8b', '32b'] }, { name: 'nomic-embed-text', capabilities: ['embedding'], sizes: ['137m'] }], [{ id: 'c1', name: 'Desk', models: ['homemade:7b', 'tinycoder:8b'] }]);
+                expect(every.map((one) => one.name).sort()).toEqual(['homemade:7b', 'tinycoder:32b', 'tinycoder:8b']);
+                const small = every.find((one) => one.name === 'tinycoder:8b');
+                expect(small).toMatchObject({ score: null, tools: true, sizeMb: Math.round(8 * 0.6 * 1024), on: [{ id: 'c1', name: 'Desk' }] });
+                // Models from Hugging Face's list join the library's, scored by their bare name, each once.
+                const hubbed = everyChoice('coding', [], [{ id: 'c1', name: 'Desk', models: [] }], [{ tag: 'hf.co/acme/Tiny-Coder-14B-GGUF', name: 'Tiny-Coder-14B', source: 'huggingface', parameters: 14, sizeMb: 8800, capabilities: ['thinking'], pulls: 50 }, { tag: 'cloudy:1b', cloudOnly: true, parameters: 1 }]);
+                expect(hubbed).toHaveLength(1);
+                expect(hubbed[0]).toMatchObject({ name: 'hf.co/acme/Tiny-Coder-14B-GGUF', origin: 'huggingface', sizeMb: 8800, thinks: true, downloads: 50, score: null, runs: true });
+                // Picture and 3D lists are Hugging Face's own pipelines; only the engine Mollama runs can be used, others say why not.
+                const hubSeen = [];
+                setTrainFetch(async (address) => {
+                    hubSeen.push(address);
+                    const models = /text-to-image/.test(address)
+                        ? [{ id: 'stabilityai/sd-turbo', downloads: 900, safetensors: { total: 1300000000 } }, { id: 'acme/gated-art', gated: 'auto', downloads: 800 }, { id: 'acme/art-xl', downloads: 700, usedStorage: 6 * 1024 * 1024 * 1024 }]
+                        : [{ id: 'acme/mesh-maker', downloads: 5 }];
+                    return { ok: true, headers: { get: () => null }, json: async () => models };
+                });
+                try {
+                    const pictures = await mediaChoices(SPECIALISTS.find((one) => one.id === 'make_picture'), []);
+                    expect(pictures.map((one) => one.name)).toEqual(['stabilityai/sd-turbo', 'acme/art-xl']);
+                    expect(pictures[0]).toMatchObject({ runs: true, reason: null, score: null });
+                    expect(pictures[1]).toMatchObject({ runs: false, sizeMb: 6144, reason: 'Mollama cannot run this model yet.' });
+                    const solids = await mediaChoices(SPECIALISTS.find((one) => one.id === 'make_3d'), []);
+                    expect(solids.map((one) => one.name)).toEqual(['acme/mesh-maker', 'stabilityai/TripoSR']);
+                    expect(hubSeen.some((address) => /pipeline_tag=text-to-3d/.test(address))).toBe(true);
+                } finally {
+                    setTrainFetch();
+                }
                 expect(SPECIALIST_SKILL_CHARS).toBe(20000);
                 // A model the person picked for it in this chat is used instead, while it is installed.
                 await patch(`/chats/${chat.id}`, { specialistModels: { ask_coder: 'custom-thing:latest' } });
