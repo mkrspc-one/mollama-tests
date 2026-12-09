@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, modelGuide, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, modelGuide, guideScore, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4841,7 +4841,7 @@ Let me know if you have more questions!`];
         });
 
         test('a specialist turned on in the chat hands its job to the best installed model for it, and is not offered when none is better', async () => {
-            expect(SPECIALISTS.map((one) => one.id)).toEqual(['ask_coder', 'make_picture', 'make_3d', 'ask_reasoner']);
+            expect(SPECIALISTS.map((one) => one.id)).toEqual(['ask_coder', 'ask_cad', 'make_picture', 'make_3d', 'ask_reasoner']);
             setModelGuide({ kinds: { coding: { 'qwen2.5 coder 14b': { score: 45, sources: ['swebench'] }, 'qwen2.5 coder 7b': { score: 20, sources: ['swebench'] } }, reasoning: {} } });
             const models = state.models;
             try {
@@ -4849,7 +4849,7 @@ Let me know if you have more questions!`];
                 expect(specialistModel('coding', ['qwen2.5-coder:7b', 'qwen2.5-coder:14b'], 'qwen2.5-coder:14b')).toBeNull();
                 expect(specialistModel('reasoning', ['qwen2.5-coder:14b'], 'qwen2.5-coder:7b')).toBeNull();
                 // The Tools list names the specialists as their own kind, so the page gives each a switch.
-                expect((await get('/skills')).data.tools.filter((tool) => tool.kind === 'specialist').map((tool) => [tool.id, tool.media])).toEqual([['ask_coder', false], ['make_picture', true], ['make_3d', true], ['ask_reasoner', false]]);
+                expect((await get('/skills')).data.tools.filter((tool) => tool.kind === 'specialist').map((tool) => [tool.id, tool.media])).toEqual([['ask_coder', false], ['ask_cad', false], ['make_picture', true], ['make_3d', true], ['ask_reasoner', false]]);
                 state.models = [...models, installed('qwen2.5-coder:14b', 9000)];
                 const chat = await newChat({ model: 'qwen2.5-coder:7b', tools: ['ask_coder', 'ask_reasoner'] });
                 state.chatReply = 'def add(a, b):\n    return a + b';
@@ -4883,6 +4883,14 @@ Let me know if you have more questions!`];
                 const [hairline] = specialistSkills({ owner: guided.owner, skills: ['hairline-hairline-create'], messages: [] }, ['hairline-hairline-create']);
                 expect(hairline.text).toContain('FILE kernel.js:');
                 expect(hairline.text).toContain('FILE examples/RECIPES.md:');
+                // The CAD specialist always takes CadSmith Make Model and its first pages, on in the chat or not, and is scored
+                // by the coding results until CAD has its own.
+                const cadSpecialist = SPECIALISTS.find((one) => one.id === 'ask_cad');
+                expect(cadSpecialist).toMatchObject({ kind: 'cad', skill: 'mollama-cad-specialist', with: ['cadsmith-make-model'] });
+                const [cadsmith] = specialistSkills({ owner: guided.owner, skills: [], messages: [] }, [], cadSpecialist.with);
+                expect(cadsmith.text).toContain('FILE examples/techniques/CALLS.md:');
+                expect(guideScore('qwen2.5-coder:14b', 'cad')?.score).toBe(guideScore('qwen2.5-coder:14b', 'coding')?.score);
+                expect(SPECIALISTS.find((one) => one.id === 'make_3d').name).toBe('Picture-to-model specialist');
                 // Any model may be chosen: every size the library offers and every model already on a computer, with no score
                 // where no board lists it, and never an embedding model.
                 const every = everyChoice('coding', [{ name: 'tinycoder', capabilities: ['tools'], sizes: ['8b', '32b'] }, { name: 'nomic-embed-text', capabilities: ['embedding'], sizes: ['137m'] }], [{ id: 'c1', name: 'Desk', models: ['homemade:7b', 'tinycoder:8b'] }]);
@@ -5753,7 +5761,7 @@ ${NOTHING_CAME}`);
             }
             // Mollama's own skills: the one that draws its viewers and the map of what each skill is for, then the Arena
             // Master skill the Arena's master model reads.
-            expect(skills.filter((skill) => skill.source === 'mollama').map((skill) => skill.id)).toEqual(['components', 'skill-map', 'mollama-arena-master', 'mollama-coding-specialist', 'mollama-reasoning-specialist']);
+            expect(skills.filter((skill) => skill.source === 'mollama').map((skill) => skill.id)).toEqual(['components', 'skill-map', 'mollama-arena-master', 'mollama-cad-specialist', 'mollama-coding-specialist', 'mollama-reasoning-specialist']);
             expect(sources.map((source) => source.id)).toEqual(['mollama', 'anthropic', 'engineering', 'marketing', 'medical', 'dex', 'search', 'last30days', 'anatomy', 'hairline', 'taste', 'richmd', 'explainer', 'cadsmith', 'caveman']);
             expect(sources.reduce((sum, source) => sum + source.count, 0)).toBe(skills.length);
             expect(skills.every((skill) => skill.tokens > 0)).toBe(true);
@@ -5884,7 +5892,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
