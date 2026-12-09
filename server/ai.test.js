@@ -4917,7 +4917,9 @@ Let me know if you have more questions!`];
                 // original Hugging Face says it was made from, and every tested model is listed even when no list has it.
                 setSpecialistScores({ kinds: { coding: { 'qwen2.5-coder:14b': { score: 45, run: '2026-12-09', note: 'Passed four of five.' }, 'hf.co/acme/Lost-Coder-7B-GGUF:Q4_K_M': { score: 20, run: '2026-12-09' } } } });
                 const copied = everyChoice('coding', [], [], [{ tag: 'hf.co/someone/Mystery-GGUF', name: 'Mystery', source: 'huggingface', parameters: 14, base: 'Qwen/Qwen2.5-Coder-14B-Instruct' }, { tag: 'hf.co/acme/Some-Open-Coder-32B-GGUF', name: 'Some-Open-Coder-32B', source: 'huggingface', parameters: 32 }]);
-                expect(copied[0]).toMatchObject({ score: 45, tested: '2026-12-09', note: 'Passed four of five.', scoredAs: 'Qwen/Qwen2.5-Coder-14B-Instruct' });
+                expect(copied[0]).toMatchObject({ score: 45, tested: '2026-12-09', note: 'Passed four of five.', scoredAs: 'qwen2.5-coder:14b' });
+                // The public score stays beside Mollama's, a copy's taken from its original.
+                expect(copied[0]).toMatchObject({ publicScore: guideScore('Qwen/Qwen2.5-Coder-14B-Instruct', 'coding')?.score ?? null, publicAs: guideScore('Qwen/Qwen2.5-Coder-14B-Instruct', 'coding') ? 'Qwen/Qwen2.5-Coder-14B-Instruct' : null });
                 expect(copied.find((one) => one.name === 'hf.co/acme/Some-Open-Coder-32B-GGUF').score).toBe(null);
                 expect(copied.find((one) => one.name === 'hf.co/acme/Lost-Coder-7B-GGUF:Q4_K_M')).toMatchObject({ score: 20, origin: 'huggingface', billions: 7 });
                 expect(mollamaScore('Qwen2.5-Coder-14B-Instruct', 'coding')?.score).toBe(45);
@@ -4941,9 +4943,14 @@ Let me know if you have more questions!`];
                     // A 3D model has Mollama's score where Mollama tested it, the tested first, and a tested model the list
                     // lacks is added.
                     setSpecialistScores({ kinds: { '3d': { 'microsoft/TRELLIS-image-large': { score: 85, run: '2026-12-09' }, 'VAST-AI/TripoSG': { score: 60, run: '2026-12-09' } } } });
+                    const before = modelGuide();
+                    setModelGuide({ ...before, kinds: { ...before.kinds, models3d: { [guideKey('TripoSR')]: { score: 20, sources: [{ source: '3D Arena', value: 1100 }] } } } });
                     const solids = await mediaChoices(SPECIALISTS.find((one) => one.id === 'make_3d'), []);
-                    expect(solids.map((one) => one.name)).toEqual(['microsoft/TRELLIS-image-large', 'VAST-AI/TripoSG', 'acme/mesh-maker', 'stabilityai/TripoSR']);
-                    expect(solids[0]).toMatchObject({ score: 85, tested: '2026-12-09', runs: false });
+                    setModelGuide(before);
+                    // Mollama's score orders first, then the public one (by the name 3D Arena lists it under).
+                    expect(solids.map((one) => one.name)).toEqual(['microsoft/TRELLIS-image-large', 'VAST-AI/TripoSG', 'stabilityai/TripoSR', 'acme/mesh-maker']);
+                    expect(solids[0]).toMatchObject({ score: 85, tested: '2026-12-09', scoredAs: null, runs: false });
+                    expect(solids[2]).toMatchObject({ score: null, publicScore: 20, publicSource: '3D Arena' });
                     expect(hubSeen.some((address) => /pipeline_tag=text-to-3d/.test(address))).toBe(true);
                 } finally {
                     setTrainFetch();
