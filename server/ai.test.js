@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, modelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4893,13 +4893,18 @@ Let me know if you have more questions!`];
                 const hubbed = everyChoice('coding', [], [{ id: 'c1', name: 'Desk', models: [] }], [{ tag: 'hf.co/acme/Tiny-Coder-14B-GGUF', name: 'Tiny-Coder-14B', source: 'huggingface', parameters: 14, sizeMb: 8800, capabilities: ['thinking'], pulls: 50 }, { tag: 'cloudy:1b', cloudOnly: true, parameters: 1 }]);
                 expect(hubbed).toHaveLength(1);
                 expect(hubbed[0]).toMatchObject({ name: 'hf.co/acme/Tiny-Coder-14B-GGUF', origin: 'huggingface', sizeMb: 8800, thinks: true, downloads: 50, score: null, runs: true });
+                // A quantised copy no board lists is scored as the original Hugging Face says it was made from.
+                const copied = everyChoice('coding', [], [], [{ tag: 'hf.co/someone/Mystery-GGUF', name: 'Mystery', source: 'huggingface', parameters: 14, base: 'Qwen/Qwen2.5-Coder-14B-Instruct' }]);
+                expect(copied[0]).toMatchObject({ score: 45, scoredAs: 'Qwen/Qwen2.5-Coder-14B-Instruct' });
+                expect(hubEntry({ id: 'someone/Mystery-GGUF', gguf: { total: 14e9 }, baseModels: { relation: 'quantized', models: [{ id: 'Qwen/Qwen2.5-Coder-14B-Instruct' }] } }).base).toBe('Qwen/Qwen2.5-Coder-14B-Instruct');
+                expect(hubEntry({ id: 'someone/Tuned-GGUF', gguf: { total: 14e9 }, baseModels: { relation: 'finetune', models: [{ id: 'Qwen/Qwen2.5-Coder-14B-Instruct' }] } }).base).toBe(null);
                 // Picture and 3D lists are Hugging Face's own pipelines; only the engine Mollama runs can be used, others say why not.
                 const hubSeen = [];
                 setTrainFetch(async (address) => {
                     hubSeen.push(address);
                     const models = /text-to-image/.test(address)
                         ? [{ id: 'stabilityai/sd-turbo', downloads: 900, safetensors: { total: 1300000000 } }, { id: 'acme/gated-art', gated: 'auto', downloads: 800 }, { id: 'acme/art-xl', downloads: 700, usedStorage: 6 * 1024 * 1024 * 1024 }]
-                        : [{ id: 'acme/mesh-maker', downloads: 5 }];
+                        : [{ id: 'acme/mesh-maker', downloads: 5 }, { id: 'microsoft/TRELLIS-image-large', downloads: 3 }];
                     return { ok: true, headers: { get: () => null }, json: async () => models };
                 });
                 try {
@@ -4907,8 +4912,13 @@ Let me know if you have more questions!`];
                     expect(pictures.map((one) => one.name)).toEqual(['stabilityai/sd-turbo', 'acme/art-xl']);
                     expect(pictures[0]).toMatchObject({ runs: true, reason: null, score: null });
                     expect(pictures[1]).toMatchObject({ runs: false, sizeMb: 6144, reason: 'Mollama cannot run this model yet.' });
+                    // A 3D model is scored by the name 3D Arena lists it under, and the scored come first.
+                    const before = modelGuide();
+                    setModelGuide({ ...before, kinds: { ...before.kinds, models3d: { [guideKey('TRELLIS')]: { score: 80, sources: [{ source: '3D Arena', value: 1310 }] } } } });
                     const solids = await mediaChoices(SPECIALISTS.find((one) => one.id === 'make_3d'), []);
-                    expect(solids.map((one) => one.name)).toEqual(['acme/mesh-maker', 'stabilityai/TripoSR']);
+                    setModelGuide(before);
+                    expect(solids.map((one) => one.name)).toEqual(['microsoft/TRELLIS-image-large', 'acme/mesh-maker', 'stabilityai/TripoSR']);
+                    expect(solids[0]).toMatchObject({ score: 80, source: '3D Arena', runs: false });
                     expect(hubSeen.some((address) => /pipeline_tag=text-to-3d/.test(address))).toBe(true);
                 } finally {
                     setTrainFetch();
