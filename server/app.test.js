@@ -752,9 +752,15 @@ describe('App Controller and Routes - Comprehensive Tests', () => {
                 client.clearCookies(); // Clear token for public test
                 
                 const response = await client.get('/api/v1/logs/invalid/nested/route');
-                
+
                 expect(response.status).toBe(404);
                 expect(response.data.success).toBe(false);
+            });
+
+            test('a route with a parameter takes a query string', async () => {
+                client.clearCookies();
+                const response = await client.get('/api/v1/specialists/ask_coder/models?all=true');
+                expect(response.status).toBe(401);
             });
         });
 
