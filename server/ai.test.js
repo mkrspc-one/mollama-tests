@@ -4879,6 +4879,10 @@ Let me know if you have more questions!`];
                 expect(sent).not.toContain('SKILL: Skill Map');
                 expect(state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content).toContain(`(the coding specialist), working by ${library.name}, answered`);
                 expect(specialistSkills({ owner: guided.owner, skills: [], messages: [] }, [library.name])).toEqual([]);
+                // A build skill goes with the pages it says to read first, since a specialist cannot open files.
+                const [hairline] = specialistSkills({ owner: guided.owner, skills: ['hairline-hairline-create'], messages: [] }, ['hairline-hairline-create']);
+                expect(hairline.text).toContain('FILE kernel.js:');
+                expect(hairline.text).toContain('FILE examples/RECIPES.md:');
                 // Any model may be chosen: every size the library offers and every model already on a computer, with no score
                 // where no board lists it, and never an embedding model.
                 const every = everyChoice('coding', [{ name: 'tinycoder', capabilities: ['tools'], sizes: ['8b', '32b'] }, { name: 'nomic-embed-text', capabilities: ['embedding'], sizes: ['137m'] }], [{ id: 'c1', name: 'Desk', models: ['homemade:7b', 'tinycoder:8b'] }]);
@@ -4909,7 +4913,7 @@ Let me know if you have more questions!`];
                 } finally {
                     setTrainFetch();
                 }
-                expect(SPECIALIST_SKILL_CHARS).toBe(20000);
+                expect(SPECIALIST_SKILL_CHARS).toBe(60000);
                 // A model the person picked for it in this chat is used instead, while it is installed.
                 await patch(`/chats/${chat.id}`, { specialistModels: { ask_coder: 'custom-thing:latest' } });
                 expect((await get(`/chats/${chat.id}`)).data.chat.specialistModels).toEqual({ ask_coder: 'custom-thing:latest' });
