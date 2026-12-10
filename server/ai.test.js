@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices, setHubSizes } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4820,7 +4820,7 @@ Let me know if you have more questions!`];
                 await send(chat.id, { content: 'Make me a 3D mug.' });
                 // Offered with the computer it runs on; the job reaches that computer's app as given.
                 expect(state.chatCalls[0].tools.find((tool) => tool.function.name === 'make_3d').function.description).toContain('It runs on studio');
-                expect(jobs).toEqual([{ kind: '3d', prompt: 'a white ceramic coffee mug', height: 95, engine: 'triposr' }]);
+                expect(jobs.filter((job) => !job.action)).toEqual([{ kind: '3d', prompt: 'a white ceramic coffee mug', height: 95, engine: 'triposr' }]);
                 const told = state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content;
                 expect(told).toMatch(/^Made a 3D model of a white ceramic coffee mug on studio-\d+ in 52 s, shown in the chat's 3D viewer\. It is 78 × 95 × 96 mm \(x × y × z\), watertight\./);
                 // The model is kept with the chat and shown from there; the picture and the model are offered as files.
@@ -4836,6 +4836,45 @@ Let me know if you have more questions!`];
                 await send(chat.id, { content: 'Another one.' });
                 expect(state.chatCalls.flatMap((call) => (call.tools || []).map((tool) => tool.function.name))).not.toContain('make_3d');
             } finally {
+                ws.close();
+            }
+        });
+
+        test('setting a picture specialist up on a computer lists every download with its size first, and downloads only on the person\'s word', async () => {
+            const linked = (await post('/devices/link', { hostname: `home-${Date.now()}`, hardware: { hostname: 'home', platform: 'win32', cpu: 'Test CPU', cpuThreads: 8, memoryMb: 32768, gpus: [{ name: 'RTX 4060 Ti', memoryMb: 8192 }], gpuMemoryMb: 8192, diskFreeMb: 50000, diskTotalMb: 100000 } })).data;
+            const asked = [];
+            const ws = new WebSocket(`ws://localhost:${testStartup.port}/devices`);
+            await new Promise((resolve) => {
+                ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'hello', deviceId: linked.device.id, key: linked.key, abilities: ['specialists', 'installs'] })));
+                ws.addEventListener('message', (event) => {
+                    const message = JSON.parse(event.data);
+                    if (message.type === 'welcome') resolve();
+                    if (message.type !== 'specialist') return;
+                    asked.push(message.job);
+                    const data = message.job.action === 'here' ? { kit: 'none', models: [], mb: 0, cardMb: 8192 } : { ok: true, kit: 'ready', models: [message.job.model] };
+                    ws.send(JSON.stringify({ id: message.id, type: 'answer', data }));
+                });
+            });
+            setHubSizes({ 'stabilityai/sd-turbo': 2600, 'Alpha-VLLM/Lumina-Image-2.0': 10800 });
+            try {
+                // Nothing is set up by default.
+                expect((await get('/devices')).data.devices.find((one) => one.id === linked.device.id).installs.specialists).toBe(false);
+                // The plan: every part the kit takes and the model's own files, each with its size and what it is for.
+                const plan = (await get(`/specialists/make_picture/local?device=${linked.device.id}`)).data;
+                expect(plan).toMatchObject({ can: true, device: { name: expect.stringMatching(/^home-/) }, cardMb: 8192, fits: true, memoryGb: 3 });
+                expect(plan.items.map((one) => [one.name, one.mb])).toEqual([['uv', 30], ['Python 3.11', 60], ['PyTorch with NVIDIA libraries', 4600], ['diffusers, transformers and their helpers', 1200], ['stabilityai/sd-turbo', 2600]]);
+                expect(plan.totalMb).toBe(8490);
+                expect(plan.items.every((one) => one.why)).toBe(true);
+                // A model too large for the card says so.
+                expect((await get(`/specialists/make_picture/local?device=${linked.device.id}&model=Alpha-VLLM/Lumina-Image-2.0`)).data).toMatchObject({ memoryGb: 12.3, fits: false });
+                expect(asked.every((one) => one.action === 'here')).toBe(true);
+                // Set up on the person's word: the computer's install switch is turned on and the model fetched.
+                expect((await post(`/specialists/make_picture/local`, { device: linked.device.id })).status).toBe(202);
+                await new Promise((resolve) => { setTimeout(resolve, 300); });
+                expect(asked.filter((one) => one.action === 'fetch')).toEqual([{ action: 'fetch', model: 'stabilityai/sd-turbo' }]);
+                expect((await get('/devices')).data.devices.find((one) => one.id === linked.device.id).installs.specialists).toBe(true);
+            } finally {
+                setHubSizes({});
                 ws.close();
             }
         });
@@ -5913,7 +5952,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 3]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 7]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
@@ -7312,11 +7351,11 @@ ${NOTHING_CAME}`);
 
                 // A whole object: every part a closed solid, each touching the one it sits on; shown and offered.
                 const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', code: lamp }]]);
-                expect(built.told).toMatch(/^Built lamp and it is now shown in the chat's 3D viewer; its STL, GLB and 3MF files are offered/);
+                expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page; its STL, GLB and 3MF files are offered/);
                 expect(built.told).toContain('base: 140 × 100 × 18 mm, watertight');
                 expect(built.told).toContain('2 holes through');
                 expect(built.told).not.toMatch(/floats|pass into each other/);
-                expect(built.reply).toContain('<Model3D format="obj" fileName="lamp.obj">');
+                expect(built.reply).toContain('<Frame template="mollama-solidline/view.html"');
                 expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp.3mf', 'lamp.glb', 'lamp.js', 'lamp.stl']);
 
                 // A part placed in the air is not shown: the model is told which part floats and how to place it.
