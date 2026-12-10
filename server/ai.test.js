@@ -30,7 +30,7 @@ import {
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
 import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
-import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
+import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
 // What a chat is sent when only the default skills are on: the Components skill, the skill map, today's date, and
@@ -4820,7 +4820,7 @@ Let me know if you have more questions!`];
                 await send(chat.id, { content: 'Make me a 3D mug.' });
                 // Offered with the computer it runs on; the job reaches that computer's app as given.
                 expect(state.chatCalls[0].tools.find((tool) => tool.function.name === 'make_3d').function.description).toContain('It runs on studio');
-                expect(jobs).toEqual([{ kind: '3d', prompt: 'a white ceramic coffee mug', height: 95 }]);
+                expect(jobs).toEqual([{ kind: '3d', prompt: 'a white ceramic coffee mug', height: 95, engine: 'triposr' }]);
                 const told = state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content;
                 expect(told).toMatch(/^Made a 3D model of a white ceramic coffee mug on studio-\d+ in 52 s, shown in the chat's 3D viewer\. It is 78 × 95 × 96 mm \(x × y × z\), watertight\./);
                 // The model is kept with the chat and shown from there; the picture and the model are offered as files.
@@ -4931,13 +4931,15 @@ Let me know if you have more questions!`];
                 setTrainFetch(async (address) => {
                     hubSeen.push(address);
                     const models = /text-to-image/.test(address)
-                        ? [{ id: 'stabilityai/sd-turbo', downloads: 900, safetensors: { total: 1300000000 } }, { id: 'acme/gated-art', gated: 'auto', downloads: 800 }, { id: 'acme/art-xl', downloads: 700, usedStorage: 6 * 1024 * 1024 * 1024 }]
+                        ? [{ id: 'stabilityai/sd-turbo', downloads: 900, safetensors: { total: 1300000000 } }, { id: 'acme/gated-art', gated: 'auto', downloads: 800 }, { id: 'acme/art-xl', downloads: 700, usedStorage: 6 * 1024 * 1024 * 1024 }, { id: 'acme/art-diffusers', downloads: 600, library_name: 'diffusers' }]
                         : [{ id: 'acme/mesh-maker', downloads: 5 }, { id: 'microsoft/TRELLIS-image-large', downloads: 3 }];
                     return { ok: true, headers: { get: () => null }, json: async () => models };
                 });
                 try {
                     const pictures = await mediaChoices(SPECIALISTS.find((one) => one.id === 'make_picture'), []);
-                    expect(pictures.map((one) => one.name)).toEqual(['stabilityai/sd-turbo', 'acme/art-xl']);
+                    // Any diffusers picture model runs (worker.py loads it by name); a file in another form does not.
+                    expect(pictures.map((one) => one.name)).toEqual(['stabilityai/sd-turbo', 'acme/art-xl', 'acme/art-diffusers']);
+                    expect(pictures[2]).toMatchObject({ runs: true, reason: null });
                     expect(pictures[0]).toMatchObject({ runs: true, reason: null, score: null });
                     expect(pictures[1]).toMatchObject({ runs: false, sizeMb: 6144, reason: 'Mollama cannot run this model yet.' });
                     // A 3D model has Mollama's score where Mollama tested it, the tested first, and a tested model the list
@@ -4949,7 +4951,12 @@ Let me know if you have more questions!`];
                     setModelGuide(before);
                     // Mollama's score orders first, then the public one (by the name 3D Arena lists it under).
                     expect(solids.map((one) => one.name)).toEqual(['microsoft/TRELLIS-image-large', 'VAST-AI/TripoSG', 'stabilityai/TripoSR', 'acme/mesh-maker']);
-                    expect(solids[0]).toMatchObject({ score: 85, tested: '2026-12-09', scoredAs: null, runs: false });
+                    // TRELLIS runs, only on Mollama's own graphics cards; an engine Mollama has not wired in does not.
+                    expect(solids[0]).toMatchObject({ score: 85, tested: '2026-12-09', scoredAs: null, runs: true, engine: 'trellis', on: [] });
+                    expect(solids[3]).toMatchObject({ runs: false, engine: null });
+                    expect(engineOf('jetx/trellis-image-large')).toBe('trellis');
+                    expect(engineOf('oxide-lab/TripoSR-GGUF')).toBe('triposr');
+                    expect(engineOf('VAST-AI/TripoSG')).toBe(null);
                     expect(solids[2]).toMatchObject({ score: null, publicScore: 20, publicSource: '3D Arena' });
                     expect(hubSeen.some((address) => /pipeline_tag=text-to-3d/.test(address))).toBe(true);
                 } finally {
