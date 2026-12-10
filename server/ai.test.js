@@ -25,11 +25,11 @@ import {
     parseNvidiaSmi, appleGpus, parseDisplayAdapters, detectHardware,
     fitModel, fitPool, freeHardware, poolShareMb, splitBySpeed, poolSplit, rankCatalogue, memoryNeededMb, VERDICTS,
     GenerationQueue, extractText, estimateTokens, setFilesFetch, setFilesWakeMs, setSandboxClient, releaseSandboxes, PYTHON_HOOK, MAX_ATTACHMENT_BYTES,
-    isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch,
+    isPublicAddress, setRemoteTransport, MAX_REMOTE_BYTES, setSearchFetch, readPage, fetchRemote, unreadableOf,
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures } from '../../server/controllers/ai.controller.js';
 import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices, setHubSizes } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
@@ -1474,6 +1474,8 @@ describe('Model endpoints', () => {
             // The name asked for comes before a longer name that starts the same way, and 30b keeps to that size.
             expect(await tags('q=qwen3%2030b')).toEqual(['qwen3:30b', 'qwen3-coder:30b']);
             expect(await tags('q=qwen3:30b')).toEqual(['qwen3:30b', 'qwen3-coder:30b']);
+            // A size is a size: "qwen 7b" is Qwen at 7b, never a name that holds the letters (27b).
+            expect((await tags('q=qwen%207b')).every((tag) => /^qwen.*:7b$/.test(tag)) && (await tags('q=qwen%207b')).length > 0).toBe(true);
             // Spaces, dots and hyphens in a name do not have to be typed as the library writes them.
             expect((await tags('q=deep%20seek')).sort()).toEqual(['deepseek-r1:14b', 'deepseek-r1:8b']);
             expect(await tags('q=llama%203.2')).toEqual(['llama3.2:3b']);
@@ -5493,7 +5495,7 @@ Let me know if you have more questions!`];
                 const chat = await newChat({ model: 'qwen2.5-coder:7b' });
                 await send(chat.id, { content: 'find a duck model' });
                 const request = state.chatCalls[0];
-                expect(request.tools.map((tool) => tool.function.name)).toEqual(['web_search', 'web_fetch']);
+                expect(request.tools.map((tool) => tool.function.name)).toEqual(['web_search', 'web_fetch', 'current_data']);
                 // Only the user's message is left once the default skill and the date are taken off: no search rules.
                 expect(request.messages.map((message) => message.role)).toEqual(['user']);
                 expect(request.options.num_ctx).toBe(16384);
@@ -5518,7 +5520,7 @@ Let me know if you have more questions!`];
                 state.toolsSeen = [];
                 const chat = await newChat({ model: 'qwen2.5-coder:7b' });
                 await send(chat.id, { content: 'find a duck model' });
-                expect(state.toolsSeen[0].map((tool) => tool.function.name)).toEqual(['web_search', 'web_fetch', 'open_component', 'open_skill_file', 'open_skill', 'find_skill', 'ask_user', 'save_note', 'compress_context', 'list_my_files', 'read_my_file', 'save_to_files', 'date_time', 'calculator']);
+                expect(state.toolsSeen[0].map((tool) => tool.function.name)).toEqual(['web_search', 'web_fetch', 'current_data', 'open_component', 'open_skill_file', 'open_skill', 'find_skill', 'ask_user', 'save_note', 'compress_context', 'list_my_files', 'read_my_file', 'save_to_files', 'date_time', 'calculator']);
 
                 // It is always on: a chat that was once switched off searches like any other.
                 state.toolsSeen = [];
@@ -5735,6 +5737,163 @@ ${NOTHING_CAME}`);
                 expect(state.chatCalls[1].messages.find((message) => message.role === 'tool').content).toBe(`Error: This address cannot be loaded.
 ${NOTHING_CAME}`);
                 expect(list.find((event) => event.type === 'toolFailed').failed).toBe('blocked');
+            });
+        });
+
+        describe('reading the web reliably', () => {
+            let usual;
+            const html = (title, body) => ({ status: 200, headers: { 'content-type': 'text/html' }, stream: Readable.from([Buffer.from(`<html><head><title>${title}</title></head><body>${body}</body></html>`)]) });
+            const json = (value) => ({ status: 200, headers: { 'content-type': 'application/json' }, stream: Readable.from([Buffer.from(JSON.stringify(value))]) });
+            const article = 'The bakery market grew by four per cent this year. '.repeat(20);
+            beforeAll(() => {
+                usual = setRemoteTransport({
+                    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+                    request: async (url) => {
+                        state.fetches.push(url.href);
+                        const at = url.href;
+                        if (at.includes('/status203')) return { ...html('PubMed-like', `<p>${article}</p>`), status: 203 };
+                        if (at.includes('/paywall')) return { status: 401, headers: {}, stream: Readable.from([]) };
+                        if (at.includes('/gone')) return { status: 404, headers: {}, stream: Readable.from([]) };
+                        if (at.includes('/robot')) return html('Checking your browser - reCAPTCHA', '<p>Checking your browser before accessing the site ...</p>');
+                        if (at.includes('/soft404')) return html("Whoops, we couldn't find that.", '<p>Sorry, we are unable to complete your request.</p>');
+                        if (at.includes('/shell')) return html('App', `<div id="root"></div>${'<script src="/a.js"></script>'.repeat(4)}<p>Search for terms</p>`);
+                        if (at.includes('/menus')) return html('Story', `<nav>${'Home Markets Tech '.repeat(200)}</nav><article><p>${article}</p></article><footer>About us</footer>`);
+                        if (at.includes('/latin')) return { status: 200, headers: { 'content-type': 'text/html; charset=iso-8859-1' }, stream: Readable.from([Buffer.from('<html><head><title>Caf\xe9</title></head><body><p>Caf\xe9 prices</p></body></html>', 'latin1')]) };
+                        if (url.host === 'api.frankfurter.dev') return json({ amount: 1, base: 'USD', date: '2026-12-09', rates: { EUR: 0.91912 } });
+                        if (at.startsWith('https://api.worldbank.org/v2/country?')) return json([{ page: 1 }, [{ id: 'DEU', iso2Code: 'DE', name: 'Germany', region: { value: 'Europe' } }, { id: 'GBR', iso2Code: 'GB', name: 'United Kingdom', region: { value: 'Europe' } }, { id: 'UKR', iso2Code: 'UA', name: 'Ukraine', region: { value: 'Europe' } }]]);
+                        if (url.host === 'api.worldbank.org') return json([{ page: 1 }, [{ indicator: { value: 'Inflation, consumer prices (annual %)' }, date: '2025', value: 2.31 }, { indicator: { value: 'Inflation, consumer prices (annual %)' }, date: '2024', value: null }]]);
+                        if (url.host === 'www.federalreserve.gov') return { status: 200, headers: { 'content-type': 'text/xml' }, stream: Readable.from([Buffer.from('<rss><channel><item><title><![CDATA[FOMC statement]]></title><link>http://www.federalreserve.gov/a.htm</link><pubDate>Wed, 9 Dec 2026</pubDate><description>Rates held.</description></item></channel></rss>')]) };
+                        if (at.startsWith('https://clinicaltrials.gov/api/v2/studies/NCT01234567')) return json({ protocolSection: { identificationModule: { nctId: 'NCT01234567', briefTitle: 'A magnesium study' }, statusModule: { overallStatus: 'RECRUITING' } } });
+                        if (url.host === 'clinicaltrials.gov') return html('Checking your browser - reCAPTCHA', '<p>Checking your browser</p>');
+                        return html('Plain', `<p>${article}</p>`);
+                    }
+                });
+            });
+            afterAll(() => setRemoteTransport(usual));
+
+            test('any success is read, refusals and robot checks are named, and a page\'s article is read without its menus', async () => {
+                // PubMed answers with 203; it was taken for a failure (staging, 2026-12-07).
+                expect((await readPage('https://site.example/status203')).content).toContain('bakery market');
+                await expect(fetchRemote('https://site.example/paywall')).rejects.toMatchObject({ code: 'REMOTE_REFUSED', detail: 'status 401' });
+                expect((await readPage('https://site.example/robot')).unreadable).toBe('blocked');
+                expect((await readPage('https://site.example/soft404')).unreadable).toBe('missing');
+                expect((await readPage('https://site.example/shell')).unreadable).toBe('script');
+                const story = await readPage('https://site.example/menus');
+                expect(story.unreadable).toBeNull();
+                expect(story.content).not.toMatch(/Markets Tech|About us/);
+                expect((await readPage('https://site.example/latin')).content).toBe('Café prices');
+                expect(unreadableOf('Inflation - Wikipedia', 'Inflation is the rise of prices. '.repeat(100))).toBeNull();
+                expect(unreadableOf('', '')).toBe('empty');
+            });
+
+            test('a page that cannot be read says why, gives what the search said of it and the next results, and never asks for a guess', async () => {
+                const web = newWebMemory();
+                web.found.set('https://site.example/paywall', { title: 'Bakery report', content: 'Bakery sales rose 4% in 2026.' });
+                web.found.set('https://site.example/next', { title: 'Next', content: 'More.' });
+                const refused = await runSearchTool('web_fetch', 'https://site.example/paywall', {}, web);
+                expect(refused.failed).toBe('unreachable');
+                expect(refused.content).toContain('refuses automated reading');
+                expect(refused.content).toContain('What the search result said of it (a short extract from the search, not the whole page): Bakery report: Bakery sales rose 4% in 2026.');
+                expect(refused.content).toContain('Read one of these instead: https://site.example/next');
+                expect(refused.content).toMatch(/say plainly that this page could not be read/);
+                // An address no search gave that does not exist was written from memory.
+                const guessed = await runSearchTool('web_fetch', 'https://site.example/gone', {}, newWebMemory());
+                expect(guessed.content).toMatch(/Nothing is at that address[\s\S]*not in any search result in this reply, so it may have been written from memory/);
+                expect(guessed.content).toMatch(/current_data/);
+                for (const [address, said] of [['https://site.example/robot', 'robot check'], ['https://site.example/soft404', '"not found" page'], ['https://site.example/shell', 'drawn by JavaScript']]) {
+                    expect((await runSearchTool('web_fetch', address, {}, newWebMemory())).content).toContain(said);
+                }
+                // A site that turns readers away but has public data for the same record is read from that.
+                const trial = await runSearchTool('web_fetch', 'https://clinicaltrials.gov/study/NCT01234567', {}, newWebMemory());
+                expect(trial.failed).toBeNull();
+                expect(trial.content).toMatch(/^https:\/\/clinicaltrials\.gov\/study\/NCT01234567 turns automated readers away, so this is the same record from ClinicalTrials\.gov's public data:\nNCT01234567: A magnesium study/);
+            });
+
+            test('a search with no words is not sent, and trusted sources come first and are marked', async () => {
+                await withKey(async () => {
+                    state.searches = [];
+                    const junk = await runSearchTool('web_search', '+', {}, newWebMemory());
+                    expect(junk).toMatchObject({ failed: 'failed', content: expect.stringMatching(/^Nothing was searched: give words/) });
+                    expect(state.searches).toEqual([]);
+                    expect(trustedSite('https://www.reuters.com/markets/x')).toBe(true);
+                    expect(trustedSite('https://www.bls.gov/cpi/')).toBe(true);
+                    expect(trustedSite('https://randomblog.example/')).toBe(false);
+                    const usualFetch = setSearchFetch(async () => ({ ok: true, status: 200, json: async () => ({ results: [{ title: 'Bakery blog', url: 'https://blog.example/bakery', content: 'bakery prices' }, { title: 'Bakery prices', url: 'https://www.ons.gov.uk/bakery', content: 'bakery prices' }] }) }));
+                    try {
+                        const web = newWebMemory();
+                        const found = JSON.parse((await runSearchTool('web_search', 'bakery prices', {}, web)).content);
+                        expect(found.map((one) => [one.url, one.trusted ?? false])).toEqual([['https://www.ons.gov.uk/bakery', true], ['https://blog.example/bakery', false]]);
+                        expect([...web.found.keys()]).toEqual(['https://www.ons.gov.uk/bakery', 'https://blog.example/bakery']);
+                    } finally {
+                        setSearchFetch(usualFetch);
+                    }
+                });
+            });
+
+            test('current_data reads trusted public sources and says the source, date and address', async () => {
+                const rate = await readCurrent({ kind: 'exchange_rate', from: 'usd', to: 'EUR' });
+                expect(rate.content).toMatch(/^1 USD = 0\.91912 EUR\nSource: European Central Bank reference rates through Frankfurter \(https:\/\/api\.frankfurter\.dev\/v1\/latest\?base=USD&symbols=EUR\), for 2026-12-09\./);
+                expect(rate.content).toMatch(/Cite the source and its date/);
+                // A country by name, by a short name ("uk" is never Ukraine), and a year with no figure left out.
+                const prices = await readCurrent({ kind: 'economy', country: 'uk', measure: 'inflation' });
+                expect(prices.content).toMatch(/^Inflation, consumer prices \(annual %\), United Kingdom \(% a year, consumer prices\):\n2025: 2\.31\nSource: World Bank \(https:\/\/api\.worldbank\.org\/v2\/country\/GBR\/indicator\/FP\.CPI\.TOTL\.ZG/);
+                expect((await readCurrent({ kind: 'economy', country: 'germany', measure: 'inflation' })).content).toContain('Germany');
+                expect((await readCurrent({ kind: 'economy', country: 'Atlantis' })).failed).toBe('failed');
+                const news = await readCurrent({ kind: 'news', topic: 'economy' });
+                expect(news.content).toBe('The latest from Federal Reserve press releases:\n- FOMC statement (Wed, 9 Dec 2026): https://www.federalreserve.gov/a.htm\n  Rates held.\nSource: https://www.federalreserve.gov/feeds/press_all.xml. Read an item with web_fetch for more. Cite the source and its date in your answer; use only these figures, never others from memory.');
+                expect((await readCurrent({ kind: 'news', topic: 'stocks' })).content).toMatch(/For business or company news use web_search/);
+                expect((await readCurrent({ kind: 'news', topic: 'science' })).failed).toBe('failed');
+                expect(feedItems('<feed><entry><title>Paper</title><link href="http://arxiv.org/abs/1"/><published>2026-12-01</published><summary>About it.</summary></entry></feed>')).toEqual([{ title: 'Paper', link: 'https://arxiv.org/abs/1', date: '2026-12-01', summary: 'About it.' }]);
+                // A source that does not answer is said plainly, never filled in.
+                const before = setRemoteTransport({ lookup: async () => [{ address: '93.184.216.34', family: 4 }], request: async () => ({ status: 500, headers: {}, stream: Readable.from([]) }) });
+                try {
+                    const down = await runSearchTool('current_data', '', { kind: 'exchange_rate', from: 'GBP', to: 'JPY' }, newWebMemory());
+                    expect(down).toMatchObject({ failed: 'unreachable', content: expect.stringMatching(/could not be read just now[\s\S]*never answer from memory/) });
+                } finally {
+                    setRemoteTransport(before);
+                }
+            });
+
+            test('in a chat, a failed read is followed by the next search result, and current_data counts as a source', async () => {
+                await withKey(async () => {
+                    state.toolPlan = [[['web_search', { query: 'duck 3d model' }]], [['web_fetch', { url: 'https://models.example/gone' }]], [['current_data', { kind: 'exchange_rate', from: 'USD', to: 'EUR' }]]];
+                    state.chatReply = 'The page could not be read. 1 USD = 0.91912 EUR (ECB, 2026-12-09).';
+                    const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                    const { events: list } = await send(chat.id, { content: 'what is the dollar to euro exchange rate today?' });
+                    const results = state.chatCalls.at(-1).messages.filter((message) => message.role === 'tool');
+                    expect(results[1].content).toMatch(/^Could not read https:\/\/models\.example\/gone\. Nothing is at that address/);
+                    expect(results[1].content).toMatch(/Read one of these instead: https:\/\/(?:models|other)\.example/);
+                    expect(results[2].content).toMatch(/^1 USD = 0\.91912 EUR/);
+                    const done = list.at(-1);
+                    expect(done.reply.steps.map((step) => [step.tool, step.input, step.failed])).toEqual([['web_search', 'duck 3d model', null], ['web_fetch', 'https://models.example/gone', 'unreachable'], ['current_data', 'kind: exchange_rate, from: USD, to: EUR', null]]);
+                    // A live figure with current_data behind it is not sent back as made up.
+                    expect(done.reply.steps.map((step) => step.tool)).not.toContain('Reply check');
+                });
+            });
+
+            test('a figure in a reply that nothing it read gave is sent back once, and current_data works out a kind left out', async () => {
+                expect(unreadFigures('1 USD = 0.91912 EUR, so $12,000 is €11,500 (about 13.4 billion a year, up 4%).', ['What is $12,000 in euros?', '1 USD = 0.91912 EUR', 'sales grew 4%'])).toEqual(['€11,500', '13.4 billion']);
+                expect(unreadFigures('Steps: 1. open it 2. close it. In 2026 qwen3.5 did well.', [])).toEqual([]);
+                expect((await readCurrent({ topic: 'economy' })).content).toMatch(/^The latest from Federal Reserve press releases/);
+                expect((await readCurrent({ kind: 'economy', topic: 'economy', query: 'rates' })).content).toMatch(/^The latest from Federal Reserve/);
+                expect((await readCurrent({ from: 'USD', to: 'EUR' })).content).toMatch(/^1 USD = 0\.91912 EUR/);
+                expect((await readCurrent({ country: 'Germany', measure: 'inflation' })).content).toContain('Germany');
+                await withKey(async () => {
+                    try {
+                        state.toolPlan = [[['current_data', { kind: 'exchange_rate', from: 'USD', to: 'EUR' }]]];
+                        state.replyPlan = ['1 USD = 0.91912 EUR, so $12,000 is €11,500.', '1 USD = 0.91912 EUR (European Central Bank, 2026-12-09); $12,000 is €11,029.44 by the calculator.'];
+                        state.chatCalls.length = 0;
+                        const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                        const { events: list } = await send(chat.id, { content: 'What is $12,000 in euros at today\'s exchange rate?' });
+                        expect(state.chatCalls.at(-1).messages.at(-1).content).toBe('€11,500 is in nothing you read for this reply. Give only figures a search result, a page or current_data gave you, each with its source named; work out anything new with the calculator; and say plainly what you could not find. Do not mention this note.');
+                        const done = list.at(-1).reply;
+                        expect(done.steps.map((step) => [step.tool, step.input])).toContainEqual(['Reply check', 'Figures nothing it read gave']);
+                        // Sent back once only: the second reply stands.
+                        expect(done.content).toMatch(/^1 USD = 0\.91912 EUR \(European Central Bank/);
+                    } finally {
+                        state.replyPlan = [];
+                    }
+                });
             });
         });
 
@@ -7356,11 +7515,13 @@ ${NOTHING_CAME}`);
                 expect(built.told).toContain('2 holes through');
                 expect(built.told).not.toMatch(/floats|pass into each other/);
                 expect(built.reply).toContain('<Frame template="mollama-solidline/view.html"');
-                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp.3mf', 'lamp.glb', 'lamp.js', 'lamp.stl']);
+                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp-drawing.svg', 'lamp.3mf', 'lamp.glb', 'lamp.js', 'lamp.stl']);
+                // The drawing sheet: front, top and side views with the overall sizes.
+                expect(fs.readFileSync(path.join(work, 'output', 'lamp-drawing.svg'), 'utf8')).toMatch(/^<svg[\s\S]*>Top<[\s\S]*>Front<[\s\S]*>Right side<[\s\S]*>252</);
 
                 // A part placed in the air is not shown: the model is told which part floats and how to place it.
                 const floating = await run([['solid_change', { change: [{ find: "const shade = P.place(P.cone(55, 18, SHADE_H), 'top', arm, 'right-bottom', { shift: [-30, 0, 0] });", replace: 'const shade = P.cone(55, 18, SHADE_H).move(400, 0, 0);' }] }]]);
-                expect(floating.told).toMatch(/^Not shown yet\. 1 to fix in lamp:\nshade touches no other part: it floats\./);
+                expect(floating.told).toMatch(/^Not shown yet\. 1 to fix in lamp:\nshade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
 
                 // A mistake in the script names its line, and the kept script can be mended without sending it again.
                 const broken = await run([['solid_change', { change: [{ find: 'P.box(BASE_W, BASE_D, BASE_H, { r: 10 })', replace: 'P.box(BASE_W, 0, BASE_H)' }] }]]);
@@ -8024,7 +8185,10 @@ ${NOTHING_CAME}`);
                 request: async (url) => {
                     asked.push(url.href);
                     if (url.hostname === 'upload.wikimedia.org') return { status: 200, headers: { 'content-type': 'image/jpeg' }, stream: Readable.from([Buffer.from('jpeg bytes')]) };
-                    const body = url.searchParams.get('list') === 'search' ? { query: { search: [{ title: 'Pipe wrench' }] } }
+                    const body = url.hostname === 'commons.wikimedia.org' ? { query: { pages: [
+                        { title: 'File:Wrench.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/c/wrench.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Wrench.jpg', extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' }, Artist: { value: '<a href="x">Ann Smith</a>' } } }] },
+                        { title: 'File:Closed.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/c/closed.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Closed.jpg', extmetadata: { LicenseShortName: { value: 'All rights reserved' } } }] }] } }
+                        : url.searchParams.get('list') === 'search' ? { query: { search: [{ title: 'Pipe wrench' }] } }
                         : { query: { pages: [{ title: 'Pipe wrench', extract: 'A pipe wrench is an adjustable wrench.\n\n== History ==\nPatented in 1869.\n\n== Design ==\nIt has a hook jaw and a heel jaw on a handle, set by a knurled nut.', thumbnail: { source: 'https://upload.wikimedia.org/x/pipe.jpg' } }] } };
                     return { status: 200, headers: { 'content-type': 'application/json' }, stream: Readable.from([Buffer.from(JSON.stringify(body))]) };
                 }
@@ -8047,7 +8211,10 @@ ${NOTHING_CAME}`);
                 expect(blind.told.images).toBeUndefined();
                 state.vision = true;
                 const seeing = await look();
-                expect(seeing.told.images).toEqual([Buffer.from('jpeg bytes').toString('base64')]);
+                // A second photograph comes from Wikimedia Commons, only under a licence that allows it, with its author and licence.
+                expect(seeing.told.images).toEqual([Buffer.from('jpeg bytes').toString('base64'), Buffer.from('jpeg bytes').toString('base64')]);
+                expect(seeing.told.content).toContain('"Wrench.jpg" by Ann Smith, CC BY-SA 4.0 (https://commons.wikimedia.org/wiki/File:Wrench.jpg)');
+                expect(seeing.told.content).not.toContain('Closed.jpg');
             } finally {
                 state.vision = false;
                 setRemoteTransport(before);
@@ -10959,7 +11126,7 @@ describe('Linked devices', () => {
         // Each setting belongs to a group, says what it does in plain words, and has limits or choices.
         expect(TRAIN_GROUPS.map((group) => group.id)).toEqual(['adapter', 'precision', 'pace', 'lessons', 'care', 'result']);
         expect(TRAIN_SETTINGS.every((one) => TRAIN_GROUPS.some((group) => group.id === one.group) && one.label && one.about.length > 40
-            && (one.type === 'switch' || (one.type === 'choice' && one.options.length >= 2) || (one.type === 'number' && one.min < one.max)))).toBe(true);
+            && (one.type === 'switch' || (one.type === 'choice' && one.options.length >= 2) || (one.type === 'number' && one.min < one.max) || (one.type === 'strengths' && one.parts.length === 7 && one.min < one.max)))).toBe(true);
         expect(new Set(TRAIN_SETTINGS.map((one) => one.id)).size).toBe(TRAIN_SETTINGS.length);
         // Nothing of the trainer's own wording reaches the page, and what it marks as not working is not offered.
         expect(JSON.stringify(TRAIN_SETTINGS)).not.toMatch(/lora_|target_modules|gradient_|use_dora|early_stop|forgetting_/);
@@ -11164,8 +11331,13 @@ describe('Linked devices', () => {
             const order = await until(() => orders.find((one) => one.job?.name === 'grown-one'));
             expect(order.job.settings.grow).toBe(2);
             // A finished run whose adapter the computer kept says so.
-            say({ merges: true, job: { id: grown.data.training.id, status: 'done', kept: true } });
+            // How strongly each kind of matrix is changed goes with the run; a share out of range or an unknown kind is refused.
+            expect((await client.post('/api/v1/trainings', { device: pc.id, base: 'Qwen/Qwen2.5-0.5B-Instruct', name: 'too-strong', kind: 'habits', lessons, settings: { strengths: { query: 3 } } }, any)).data.message).toContain('a share from 0.25 to 2');
+            expect((await client.post('/api/v1/trainings', { device: pc.id, base: 'Qwen/Qwen2.5-0.5B-Instruct', name: 'no-such', kind: 'habits', lessons, settings: { strengths: { lungs: 1 } } }, any)).status).toBe(400);
+            say({ merges: true, job: { id: grown.data.training.id, status: 'done', kept: true, change: { query: { mean: 0.42, layers: [0.3, 0.54] }, value: { mean: 0.2, layers: [0.1, 0.3] }, bogus: { mean: 9 } } } });
             await until(async () => (await client.get('/api/v1/trainings')).data.trainings.find((one) => one.id === grown.data.training.id)?.adapter);
+            // How much it changed each kind of matrix, measured by the computer from the adapter, is kept for the Lab to draw.
+            expect((await client.get('/api/v1/trainings')).data.trainings.find((one) => one.id === grown.data.training.id).change).toEqual({ query: { mean: 0.42, layers: [0.3, 0.54] }, value: { mean: 0.2, layers: [0.1, 0.3] } });
 
             // A run that did not fit this card here is not offered for it, whatever the estimate says.
             expect((await client.get(`/api/v1/trainings/base?device=${pc.id}&source=google/gemma-4-E4B-it&kind=habits`)).data).toMatchObject({ fits: false, lacks: 'card', reason: expect.stringContaining('did not fit an 8 GB graphics card in a run here') });
@@ -11470,7 +11642,7 @@ describe('Linked devices', () => {
     test('the Training Lab: an open helper model writes the lessons, the person changes them, the model is trained, sits its exam before and after, and is kept or thrown away', async () => {
         // A text is cut into passages of whole paragraphs, and a helper's reply is read however it wrote its pairs.
         expect(labPassages('One.\n\nTwo.')).toEqual(['One.\n\nTwo.']);
-        const long = Array.from({ length: 40 }, (_, at) => `Paragraph ${at} ${'word '.repeat(120)}`.trim()).join('\n\n');
+        const long = Array.from({ length: 100 }, (_, at) => `Paragraph ${at} ${'word '.repeat(120)}`.trim()).join('\n\n');
         expect(labPassages(long)).toHaveLength(LAB_RULES.passages);
         expect(labPassages(long).every((passage) => passage.length <= LAB_RULES.passage)).toBe(true);
         expect(labPassages('x'.repeat(5000)).every((passage) => passage.length <= LAB_RULES.passage)).toBe(true);
@@ -11571,8 +11743,8 @@ describe('Linked devices', () => {
         const give = (name, bytes) => client.post(`/api/v1/lab/book?name=${encodeURIComponent(name)}`, bytes, { ...any, headers: { 'Content-Type': 'application/octet-stream' } });
         const pdf = makePdf('Veld is a harbour town on the north shore');
         expect((await give('veld.pdf', pdf)).data.book).toMatchObject({ name: 'veld.pdf', bytes: pdf.length, text: expect.stringContaining('Veld is a harbour town'), passages: 1 });
-        const tooLong = await give('long.md', Buffer.from('word '.repeat(90000)));
-        expect(tooLong.data.book).toMatchObject({ chars: LAB_RULES.book, whole: 449999, passages: LAB_RULES.passages });
+        const tooLong = await give('long.md', Buffer.from('word '.repeat(320000)));
+        expect(tooLong.data.book).toMatchObject({ chars: LAB_RULES.book, whole: 1599999, passages: LAB_RULES.passages });
         expect(tooLong.data.book.text).toHaveLength(LAB_RULES.book);
         expect((await give('broken.pdf', Buffer.from('this is not a pdf at all'))).data).toMatchObject({ code: 'FILE_UNREADABLE' });
         expect((await give('picture.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]))).data).toMatchObject({ code: 'FILE_UNREADABLE' });
@@ -11642,11 +11814,14 @@ describe('Linked devices', () => {
         expect((await lab()).teach).toBe(27);
 
         // Training is the Train tab's own run, on the lessons that were not kept back.
-        const begun = await client.post(`/api/v1/lab/${id}/train`, {}, any);
+        // The strength dials on the panes: a bad share is refused, a good one goes to the computer with the run.
+        expect((await client.post(`/api/v1/lab/${id}/train`, { strengths: { value: 9 } }, any)).status).toBe(400);
+        const begun = await client.post(`/api/v1/lab/${id}/train`, { strengths: { query: 0.5, value: 2 } }, any);
         expect(begun.status).toBe(202);
         expect(begun.data.lab.training).toMatchObject({ name: 'veld-guide', base: 'Qwen/Qwen2.5-0.5B-Instruct', kind: 'facts', lessons: 27, status: 'queued' });
         const order = await until(() => orders.find((one) => one.action === 'run'));
         expect(order.job.lessons).toHaveLength(27);
+        expect(order.job.settings.strengths).toEqual({ query: 0.5, value: 2 });
         expect(order.job.lessons.some((row) => row[0].content === 'When does the bell of Veld ring?')).toBe(true);
         expect(order.job.lessons.some((row) => row[0].content === 'What is fact 0 of Veld?')).toBe(false);
         expect((await write('brief')).data).toMatchObject({ code: 'LAB_BUSY', message: 'The model is being trained. Wait for it, or stop it.' });
@@ -12550,15 +12725,16 @@ describe('Linked devices', () => {
         test('what Mollama installs on a computer is switched in Settings and told to its app, and allowances hold in every chat', async () => {
             const { id, app } = await sharedSetup('installs');
             const mine = async () => (await listed()).find((device) => device.id === id);
-            expect((await mine()).installs).toEqual({ ollama: true, pooling: true, training: true, specialists: true });
+            expect((await mine()).installs).toEqual({ ollama: true, pooling: true, training: true, specialists: false });
+            // The specialists kit (about 8 GB) is never part of the default install: the person sets it up from a chat.
             // The app reports what it has; the page reads it with the computer.
             app.ws.send(JSON.stringify({ type: 'installs-state', data: { choices: { ollama: true, pooling: true, training: true }, pooling: { ready: true, mb: 34 } } }));
             for (let tries = 0; tries < 20 && !(await mine()).installed; tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
             expect((await mine()).installed).toMatchObject({ pooling: { ready: true, mb: 34 } });
             const changed = await client.put(`/api/v1/devices/${id}/installs`, { training: false }, any);
-            expect(changed.data).toMatchObject({ installs: { ollama: true, pooling: true, training: false, specialists: true }, told: true });
+            expect(changed.data).toMatchObject({ installs: { ollama: true, pooling: true, training: false, specialists: false }, told: true });
             for (let tries = 0; tries < 20 && app.installs?.training !== false; tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
-            expect(app.installs).toEqual({ ollama: true, pooling: true, training: false, specialists: true });
+            expect(app.installs).toEqual({ ollama: true, pooling: true, training: false, specialists: false });
             expect((await client.put(`/api/v1/devices/${id}/installs`, {}, any)).status).toBe(400);
             // Nobody else may switch it, and a person it is shared with does not see its switches.
             await client.post(`/api/v1/devices/${id}/shares`, { name: testStartup.admin.username }, any);
