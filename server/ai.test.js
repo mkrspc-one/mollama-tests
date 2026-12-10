@@ -7,7 +7,7 @@ import TestStartup from '../utils/test.startup.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { Server } from '../../server/server.js';
@@ -5782,7 +5782,7 @@ ${NOTHING_CAME}`);
             }
             // Mollama's own skills: the one that draws its viewers and the map of what each skill is for, then the Arena
             // Master skill the Arena's master model reads.
-            expect(skills.filter((skill) => skill.source === 'mollama').map((skill) => skill.id)).toEqual(['components', 'skill-map', 'mollama-arena-master', 'mollama-cad-specialist', 'mollama-coding-specialist', 'mollama-reasoning-specialist']);
+            expect(skills.filter((skill) => skill.source === 'mollama').map((skill) => skill.id)).toEqual(['components', 'skill-map', 'mollama-arena-master', 'mollama-cad-specialist', 'mollama-coding-specialist', 'mollama-reasoning-specialist', 'mollama-solidline']);
             expect(sources.map((source) => source.id)).toEqual(['mollama', 'anthropic', 'engineering', 'marketing', 'medical', 'dex', 'search', 'last30days', 'anatomy', 'hairline', 'taste', 'richmd', 'explainer', 'cadsmith', 'caveman']);
             expect(sources.reduce((sum, source) => sum + source.count, 0)).toBe(skills.length);
             expect(skills.every((skill) => skill.tokens > 0)).toBe(true);
@@ -5913,7 +5913,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 3]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
@@ -7270,6 +7270,73 @@ ${NOTHING_CAME}`);
                 delete process.env.SANDBOX_API_KEY;
                 delete process.env.SANDBOX_WORKSPACE_ID;
                 delete process.env.SANDBOX_SNAPSHOT;
+            }
+        });
+
+        test('Solidline builds an object from its parts in the sandbox: every part measured, which touch or float, the object shown in 3D and its files offered', async () => {
+            // The sandbox is stood in for by a folder here, where the job really runs with node: the kit, manifold and the
+            // model's script go in as the server sends them, and what the job writes comes back.
+            const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-'));
+            const local = (where) => path.join(work, String(where).replace(/^\/root\/(?:work|job)\//, ''));
+            const lamp = fs.readFileSync(new URL('../../server/instructions/library/mollama/mollama-solidline/examples/desk-lamp.js', import.meta.url), 'utf8');
+            process.env.SANDBOX_API_KEY = 'rnd_test';
+            process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
+            process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
+            setSandboxClient({
+                create: async () => ({ id: 'sbx-solid', status: 'running' }),
+                exec: async (id, line) => {
+                    let events = [{ type: 'exit', exit_code: 0 }];
+                    if (line.includes('timeout')) {
+                        fs.rmSync(path.join(work, 'output'), { recursive: true, force: true });
+                        fs.rmSync(path.join(work, 'solid-preview.obj'), { force: true });
+                        const ran = spawnSync(process.execPath, ['main.js'], { cwd: work, encoding: 'utf8' });
+                        events = [{ type: 'output', stream: 'stdout', data: ran.stdout }, { type: 'output', stream: 'stderr', data: ran.stderr }, { type: 'exit', exit_code: ran.status }];
+                    } else if (line.includes('find .')) {
+                        const made = [...(fs.existsSync(path.join(work, 'output')) ? fs.readdirSync(path.join(work, 'output')).map((one) => `output/${one}`) : []), ...(fs.existsSync(path.join(work, 'solid-preview.obj')) ? ['solid-preview.obj'] : [])];
+                        events = [{ type: 'output', stream: 'stdout', data: made.join('\n') }, { type: 'exit', exit_code: 0 }];
+                    }
+                    return (async function* () { yield* events; })();
+                },
+                upload: async (id, where, data) => { const file = local(where); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(data)); },
+                download: async (id, where) => ({ data: fs.readFileSync(local(where)) }),
+                terminate: async () => {}
+            });
+            try {
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'mollama-solidline'] });
+                const run = async (calls) => {
+                    state.chatCalls.length = 0;
+                    state.toolPlan = [calls];
+                    const { events } = await send(chat.id, { content: 'make me a desk lamp' });
+                    return { told: state.chatCalls[1].messages.at(-1).content, reply: events.at(-1).reply.content };
+                };
+
+                // A whole object: every part a closed solid, each touching the one it sits on; shown and offered.
+                const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', code: lamp }]]);
+                expect(built.told).toMatch(/^Built lamp and it is now shown in the chat's 3D viewer; its STL, GLB and 3MF files are offered/);
+                expect(built.told).toContain('base: 140 × 100 × 18 mm, watertight');
+                expect(built.told).toContain('2 holes through');
+                expect(built.told).not.toMatch(/floats|pass into each other/);
+                expect(built.reply).toContain('<Model3D format="obj" fileName="lamp.obj">');
+                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp.3mf', 'lamp.glb', 'lamp.js', 'lamp.stl']);
+
+                // A part placed in the air is not shown: the model is told which part floats and how to place it.
+                const floating = await run([['solid_change', { change: [{ find: "const shade = P.place(P.cone(55, 18, SHADE_H), 'top', arm, 'right-bottom', { shift: [-30, 0, 0] });", replace: 'const shade = P.cone(55, 18, SHADE_H).move(400, 0, 0);' }] }]]);
+                expect(floating.told).toMatch(/^Not shown yet\. 1 to fix in lamp:\nshade touches no other part: it floats\./);
+
+                // A mistake in the script names its line, and the kept script can be mended without sending it again.
+                const broken = await run([['solid_change', { change: [{ find: 'P.box(BASE_W, BASE_D, BASE_H, { r: 10 })', replace: 'P.box(BASE_W, 0, BASE_H)' }] }]]);
+                expect(broken.told).toMatch(/^Nothing was built: box: depth must be above 0, got 0\.\nLine 5: const slab = P\.box\(BASE_W, 0, BASE_H\);/);
+                expect(broken.told).toContain('Mend it with solid_change');
+
+                // Code for another kit is turned back at once, saying what a Solidline script is.
+                const other = await run([['solid_build', { name: 'lamp', code: 'from build123d import *\nbox = Box(10, 10, 10)' }]]);
+                expect(other.told).toMatch(/^Nothing was built\. A Solidline script is JavaScript with the P functions, not build123d\./);
+            } finally {
+                setSandboxClient(null);
+                delete process.env.SANDBOX_API_KEY;
+                delete process.env.SANDBOX_WORKSPACE_ID;
+                delete process.env.SANDBOX_SNAPSHOT;
+                fs.rmSync(work, { recursive: true, force: true });
             }
         });
 
