@@ -4830,9 +4830,9 @@ Let me know if you have more questions!`];
                 expect(told).toMatch(/^Made a 3D model of a white ceramic coffee mug on studio-\d+ in 52 s, shown in the chat's 3D viewer\. It is 78 × 95 × 96 mm \(x × y × z\), watertight\./);
                 // The model is kept with the chat and shown from there; the picture and the model are offered as files.
                 // The specialist's model stays with the chat for good; the offered files are kept beside it for a month.
-                const kept = await ChatAsset.find({ chat: chat.id, save: { $exists: false } });
+                const kept = await ChatAsset.find({ chat: chat.id, offer: { $exists: false } });
                 expect(kept.map((one) => [one.name, one.kind, one.data.toString()])).toEqual([['a-white-ceramic-coffee.glb', 'glb', 'glb-bytes']]);
-                expect(await ChatAsset.countDocuments({ chat: chat.id, save: { $exists: true }, until: { $gt: new Date() } })).toBeGreaterThan(0);
+                expect(await ChatAsset.countDocuments({ chat: chat.id, offer: { $exists: true }, until: { $gt: new Date() } })).toBeGreaterThan(0);
                 const reply = (await get(`/chats/${chat.id}`)).data.chat.messages.at(-1);
                 expect(reply.content).toContain(`<Model3D src="/api/v1/chats/${chat.id}/assets/${kept[0].id}" format="glb" fileName="a-white-ceramic-coffee.glb" />`);
                 // Not on a computer that cannot make them.
@@ -9533,7 +9533,7 @@ ${NOTHING_CAME}`);
                 expect(offer).toMatchObject({ names: ['found.png'], state: 'waiting', from: 'chat' });
                 // Kept with the chat for a month, so a restart loses nothing: the page counts down to when it goes.
                 expect(offer.until).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
-                expect(await ChatAsset.countDocuments({ save: offer.id })).toBe(1);
+                expect(await ChatAsset.countDocuments({ offer: offer.id })).toBe(1);
                 forgetSavesInMemory();
                 expect((await saveOf(chat.id)).kept).toBe(true);
                 expect((await get(`/chats/${chat.id}/saves/${offer.id}/files/0`)).status).toBe(200);
@@ -9550,7 +9550,7 @@ ${NOTHING_CAME}`);
                 expect((await post(`/chats/${chat.id}/saves/${offer.id}`, { answer: 'save' })).data).toMatchObject({ state: 'saved' });
                 // Saved: the copy kept here goes, and the chat reads the file from FilesystemOne.
                 expect(await saveOf(chat.id)).toMatchObject({ state: 'saved', kept: true, from: 'files' });
-                expect(await ChatAsset.countDocuments({ save: offer.id })).toBe(0);
+                expect(await ChatAsset.countDocuments({ offer: offer.id })).toBe(0);
                 expect((await get(`/chats/${chat.id}/saves/${offer.id}/files/0`)).status).toBe(200);
                 // Saved once: asking again uploads nothing more.
                 const saved = uploads.length;
