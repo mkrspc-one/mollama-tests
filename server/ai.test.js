@@ -29,7 +29,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, planJoinFaults, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, forgetSavesInMemory, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, planJoinFaults, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, forgetSavesInMemory, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures, unheardLinks, unlinked } from '../../server/controllers/ai.controller.js';
 import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices, setHubSizes } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
@@ -3296,6 +3296,9 @@ describe('Chat endpoints', () => {
             // Search is offered on the plain route when the request asks for it or for what is recent.
             expect(['Search the web for the tallest tree', 'Who won the most recent World Cup?', 'what is the weather', 'look it up'].map(plainSearch)).toEqual([true, true, true, true]);
             expect(['why does it rain?', 'write a poem about the sea'].map(plainSearch)).toEqual([false, false]);
+            // Everyday questions whose answer changes or needs a source get search too (round 2).
+            expect(['Who won the Champions League final?', 'How much does a Tesla Model 3 cost?', 'Find me a picture of a red fox', 'When does the new Zelda come out?', 'where can i buy oat milk near me', 'show me a photo of the Eiffel Tower', 'Who is the CEO of Nvidia?', 'link to the python docs'].map(plainSearch)).toEqual([true, true, true, true, true, true, true, true]);
+            expect(['how do I boil an egg', 'what is 12 times 7', 'tell me a joke', 'explain recursion simply'].map(plainSearch)).toEqual([false, false, false, false]);
             const chat = await newChat({ model: 'qwen2.5-coder:7b' });
             try {
                 // A request that points at nothing given is answered here, with no model.
@@ -4826,8 +4829,10 @@ Let me know if you have more questions!`];
                 const told = state.chatCalls.at(-1).messages.find((message) => message.role === 'tool').content;
                 expect(told).toMatch(/^Made a 3D model of a white ceramic coffee mug on studio-\d+ in 52 s, shown in the chat's 3D viewer\. It is 78 × 95 × 96 mm \(x × y × z\), watertight\./);
                 // The model is kept with the chat and shown from there; the picture and the model are offered as files.
-                const kept = await ChatAsset.find({ chat: chat.id });
+                // The specialist's model stays with the chat for good; the offered files are kept beside it for a month.
+                const kept = await ChatAsset.find({ chat: chat.id, save: { $exists: false } });
                 expect(kept.map((one) => [one.name, one.kind, one.data.toString()])).toEqual([['a-white-ceramic-coffee.glb', 'glb', 'glb-bytes']]);
+                expect(await ChatAsset.countDocuments({ chat: chat.id, save: { $exists: true }, until: { $gt: new Date() } })).toBeGreaterThan(0);
                 const reply = (await get(`/chats/${chat.id}`)).data.chat.messages.at(-1);
                 expect(reply.content).toContain(`<Model3D src="/api/v1/chats/${chat.id}/assets/${kept[0].id}" format="glb" fileName="a-white-ceramic-coffee.glb" />`);
                 // Not on a computer that cannot make them.
@@ -5892,6 +5897,49 @@ ${NOTHING_CAME}`);
                         expect(done.content).toMatch(/^1 USD = 0\.91912 EUR \(European Central Bank/);
                     } finally {
                         state.replyPlan = [];
+                    }
+                });
+            });
+
+            test('a picture search gives only pictures that load, and a link that does not open is sent back once, then unlinked', async () => {
+                await withKey(async () => {
+                    const usualFetch = setSearchFetch(async (url, options) => {
+                        const asked = JSON.parse(options.body);
+                        return { ok: true, status: 200, json: async () => ({ results: [{ title: 'Red fox', url: 'https://wiki.example/fox', content: 'The red fox is a small canid.' }], ...(asked.include_images ? { images: [{ url: 'https://pics.example/fox.jpg', description: 'A red fox in snow' }, { url: 'https://pics.example/gone.jpg', description: 'Missing' }, { url: 'https://pics.example/page.html', description: 'A page' }] } : {}) }) };
+                    });
+                    const usualRemote = setRemoteTransport({
+                        lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+                        request: async (url) => url.pathname === '/gone.jpg' || url.hostname === 'dead.example'
+                            ? { status: 404, headers: {}, stream: Readable.from([]) }
+                            : { status: 200, headers: { 'content-type': url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'text/html' }, stream: Readable.from([Buffer.from('x')]) }
+                    });
+                    try {
+                        const web = newWebMemory();
+                        const found = await runSearchTool('web_search', 'red fox', { pictures: true }, web);
+                        const [body, how] = found.content.split('\n');
+                        expect(JSON.parse(body).pictures).toEqual([{ url: 'https://pics.example/fox.jpg', description: 'A red fox in snow' }]);
+                        expect(how).toMatch(/^Show a picture that fits with an Image component block/);
+                        expect(web.found.has('https://pics.example/fox.jpg')).toBe(true);
+                        // Asked in words, the search asks for pictures by itself; a plain search does not.
+                        expect(JSON.parse((await runSearchTool('web_search', 'photo of a red fox', {}, newWebMemory())).content.split('\n')[0]).pictures).toHaveLength(1);
+                        expect(Array.isArray(JSON.parse((await runSearchTool('web_search', 'red fox diet', {}, newWebMemory())).content))).toBe(true);
+
+                        expect(unheardLinks('See [docs](https://docs.example/a) and https://dead.example/b.', ['https://docs.example/a'])).toEqual(['https://dead.example/b']);
+                        expect(unlinked('See [the guide](https://dead.example/b). <Image src="https://dead.example/b" alt="x" />', ['https://dead.example/b'])).toBe('See the guide. ');
+
+                        state.replyPlan = ['Read [the fox guide](https://dead.example/fox).', 'Read [the fox guide](https://dead.example/fox2) or https://www.mollama.one/x.'];
+                        state.chatCalls.length = 0;
+                        const chat = await newChat({ model: 'qwen2.5-coder:7b' });
+                        const { events } = await send(chat.id, { content: 'Tell me about red foxes' });
+                        expect(state.chatCalls.at(-1).messages.at(-1).content).toMatch(/^https:\/\/dead\.example\/fox does not open\. Give only addresses a search or a page gave you/);
+                        const done = events.at(-1).reply;
+                        expect(done.steps.map((step) => step.input)).toContain('Links that do not open');
+                        // Asked once only: what is still dead loses its link and keeps its words.
+                        expect(done.content).toBe('Read the fox guide or https://www.mollama.one/x.');
+                    } finally {
+                        state.replyPlan = [];
+                        setSearchFetch(usualFetch);
+                        setRemoteTransport(usualRemote);
                     }
                 });
             });
@@ -7259,6 +7307,9 @@ ${NOTHING_CAME}`);
             expect(written.text).not.toContain('```');
             expect(scriptAsBuild(['```python', cad, '```'].join('\n'), [fn('hairline_build')]).calls).toEqual([]);
             expect(scriptAsBuild(['```python', 'print(1)', '```'].join('\n'), [fn('cad_build')]).calls).toEqual([]);
+            // A Solidline script pasted as a code block (GPT-OSS, 2026-12-10) is built, with its parts list as the plan.
+            const solid = scriptAsBuild(["Here's a desk lamp as an assembly:", '- base: round, 140 mm', '- arm: 180 mm reaching out', '```js', "const base = P.cyl(70, 18);", "return [P.part('base', base)];", '```'].join('\n'), [fn('solid_build')]);
+            expect(solid.calls[0].function).toMatchObject({ name: 'solid_build', arguments: { name: 'desk_lamp', parts: 'base: round, 140 mm\narm: 180 mm reaching out' } });
             // A build written out as a call, or as its bare input, is the build (r7, GPT-OSS).
             const asCall = scriptAsBuild(`I will build it now.\ncad_build(${JSON.stringify({ code: cad, name: 'clamp' })})`, [fn('cad_build')]);
             expect(asCall).toEqual({ calls: [{ function: { name: 'cad_build', arguments: { code: cad, name: 'clamp' } } }], text: 'I will build it now.' });
@@ -7523,16 +7574,18 @@ ${NOTHING_CAME}`);
 
                 // A part placed in the air is not shown: the model is told which part floats and how to place it.
                 const floating = await run([['solid_change', { change: [{ find: "const shade = P.place(P.cone(55, 18, SHADE_H), 'top', arm, 'right-bottom', { shift: [-30, 0, 0] });", replace: 'const shade = P.cone(55, 18, SHADE_H).move(400, 0, 0);' }] }]]);
-                expect(floating.told).toMatch(/^Not shown yet\. 2 to fix in lamp:\nIt is 525 mm wide \(x\), but the plan says 227 mm\. Every shape starts standing upright[^\n]*\nshade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
+                // Told like every other build: what failed first, then the rest, then what to do next.
+                expect(floating.told).toMatch(/^FAILED \(attempt 1 of 8\): It is 525 mm wide \(x\), but the plan says 227 mm\. Every shape starts standing upright/);
+                expect(floating.told).toMatch(/shade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
 
                 // A mistake in the script names its line, and the kept script can be mended without sending it again.
                 const broken = await run([['solid_change', { change: [{ find: 'P.box(BASE_W, BASE_D, BASE_H, { r: 10 })', replace: 'P.box(BASE_W, 0, BASE_H)' }] }]]);
-                expect(broken.told).toMatch(/^Nothing was built: box: depth must be above 0, got 0\.\nLine 5: const slab = P\.box\(BASE_W, 0, BASE_H\);/);
-                expect(broken.told).toContain('Mend it with solid_change');
+                expect(broken.told).toMatch(/Nothing was built: box: depth must be above 0, got 0\.[\s\S]*const slab = P\.box\(BASE_W, 0, BASE_H\);/);
+                expect(broken.told).toContain('solid_change');
 
                 // Code for another kit is turned back at once, saying what a Solidline script is.
                 const other = await run([['solid_build', { name: 'lamp', code: 'from build123d import *\nbox = Box(10, 10, 10)' }]]);
-                expect(other.told).toMatch(/^Nothing was built\. A Solidline script is JavaScript with the P functions, not build123d\./);
+                expect(other.told).toMatch(/A Solidline script is JavaScript with the P functions, not build123d\./);
             } finally {
                 setSandboxClient(null);
                 delete process.env.SANDBOX_API_KEY;
