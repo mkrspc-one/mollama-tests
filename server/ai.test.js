@@ -15166,6 +15166,7 @@ describe('Cloud models', () => {
         { model_name: 'moonshotai/Kimi-K2.5', display_name: 'Kimi K2.5', supported_context_len: 262144, input_modalities: ['text', 'image'], output_modalities: ['text'], tool_call_supported: false, available_for_inference: true, input_token_cost_per_m: 0.5, output_token_cost_per_m: 2.5 },
         { model_name: 'black-forest-labs/FLUX', input_modalities: ['text'], output_modalities: ['image'], available_for_inference: true, input_token_cost_per_m: 0, output_token_cost_per_m: 0 }
     ];
+    let refuseKimi = false;
     // Stands in for the Cloud service: a million tokens read and half a million written per answer, priced by the list.
     const service = async (address, init = {}) => {
         const url = new URL(address);
@@ -15174,6 +15175,7 @@ describe('Cloud models', () => {
         asked.push({ host: url.host, path: url.pathname + url.search, key: headers.get('api_key') || '', bearer: headers.get('authorization') || '', body });
         if (url.pathname.endsWith('/base_models')) return json({ models: MODELS, status: 'success' });
         if (url.pathname.endsWith('/chat/completions')) {
+            if (body.model === 'moonshotai/Kimi-K2.5' && refuseKimi) return json({ error: { message: 'model not found' } }, 404);
             if (!body.stream) return json({ choices: [{ message: { content: 'A short summary.' } }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
             return stream([{ choices: [{ delta: { content: 'Hello from Cloud.' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 1000000, completion_tokens: 500000 } }, '[DONE]']);
         }
@@ -15247,6 +15249,23 @@ describe('Cloud models', () => {
         const refused = await send(chat.id);
         expect(refused.find((event) => event.code) || refused[0]).toMatchObject({ code: 'CLOUD_NO_CREDIT' });
         expect(asked.some((one) => one.path.endsWith('/chat/completions'))).toBe(false);
+    });
+
+    test('a model Cloud lists but refuses to run is said plainly and left out of the list for a day', async () => {
+        await testStartup.loginAsUser('admin');
+        await addCredit(testStartup.admin.id, 1000, { about: 'Cloud test credit' });
+        const cloud = (await providers()).providers.find((one) => one.kind === 'cloud');
+        const chat = (await client.post('/api/v1/chats', { model: 'moonshotai/Kimi-K2.5', device: cloud.id }, any)).data.chat;
+        refuseKimi = true;
+        try {
+            const events = await send(chat.id);
+            expect(JSON.stringify(events)).toContain('MODEL_NOT_FOUND');
+            const listed = (await client.client.get('/api/v1/models', { headers: { 'X-Mollama-Device': cloud.id }, validateStatus: () => true })).data.models;
+            expect(listed.map((model) => model.name)).toEqual(['zai-org/GLM-5.2']);
+        } finally {
+            refuseKimi = false;
+            forgetCloudList();
+        }
     });
 
     test('Cloud can be turned off and on, and leaves the model picker while it is off or the credit is too low', async () => {
