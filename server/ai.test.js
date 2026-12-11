@@ -8116,7 +8116,8 @@ ${NOTHING_CAME}`);
                 expect(form).toContain('Assumed: step 7: joint "rigid" read as fixed.');
                 expect(form).toMatch(/\npost: 20 × 20 × 200 mm/);
                 // A field still missing names the shape's fields and an example; an unknown joint names the known ones.
-                expect(run('post.json', JSON.stringify({ name: 'x', steps: [{ make: 'post', shape: 'cylinder', radius: 5 }] }))).toMatch(/^Nothing was built: step 1 \(make post\): height must be a number above 0, got undefined\. A cylinder takes radius, height, such as \{"make": "post"/);
+                // A cylinder given only its radius is as tall as it is wide, and says so; a box with no size still says what it takes.
+                expect(run('post.json', JSON.stringify({ name: 'x', steps: [{ make: 'post', shape: 'cylinder', radius: 5 }] }))).toContain('Assumed: step 1 (make post): took height 10 (as tall as it is wide).');
                 expect(run('wobble.json', JSON.stringify({ name: 'x', steps: [{ make: 'a', shape: 'box', size: [10, 10, 10] }, { make: 'b', shape: 'box', size: [10, 10, 10], on: { part: 'a' } }, { joint: 'wobble', between: ['a', 'b'] }] }))).toMatch(/joint "wobble" is not known; joints are hinge \(also pivot, swivel\), slide \(also linear\)/);
                 // A part put back against the part it is on after that part changed, with what is placed on it.
                 const stand = run('stand.json', JSON.stringify({ name: 'stand', steps: [
