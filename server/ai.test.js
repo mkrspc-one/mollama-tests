@@ -7511,6 +7511,8 @@ ${NOTHING_CAME}`);
                 // A whole object: every part a closed solid, each touching the one it sits on; shown and offered.
                 const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', code: lamp }]]);
                 expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page; its STL, GLB and 3MF files are offered/);
+                // What it looks like from three sides, as text pictures a model that cannot see can read.
+                expect(built.told).toMatch(/How it looks \(# is solid[\s\S]*Front, [0-9.,]+ × [0-9.,]+ mm:\n[.#]*#[\s\S]*Side, [\s\S]*Top, /);
                 expect(built.told).toContain('base: 140 × 100 × 18 mm, watertight');
                 expect(built.told).toContain('2 holes through');
                 expect(built.told).not.toMatch(/floats|pass into each other/);
