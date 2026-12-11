@@ -8,6 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { slips as solidSlips, writingFault as solidWritingFault, planFaults as solidPlanFaults, joinFaults as planJoinFaults } from '../../server/instructions/library/mollama/mollama-solidline/solid.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
@@ -30,7 +31,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, planJoinFaults, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, forgetSavesInMemory, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures, unheardLinks, unlinked, solidSlips, solidWritingFault, solidPlanFaults, offerHeld, skillFileText } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, forgetSavesInMemory, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures, unheardLinks, unlinked, offerHeld, skillFileText } from '../../server/controllers/ai.controller.js';
 import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices, setHubSizes } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
@@ -6160,7 +6161,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 5]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 7]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
@@ -7329,6 +7330,8 @@ ${NOTHING_CAME}`);
             expect(offeredHeld).toContain('- examples/gears/spur-gear.py (skill cadsmith-make-model): spur gear;');
             expect(offeredHeld).toContain('- examples/fasteners/hex-bolt.py (skill cadsmith-make-model): hex head bolt;');
             expect(offerHeld('cad_build', { parts: 'hex nut' }, 'held-user', heldChat)).toBe('');
+            // A parts form plans in its steps: a gear part offers the gear train.
+            expect(offerHeld('solid_parts', { steps: [{ make: 'big gear', shape: 'gear' }] }, 'held-user', { id: 'held-form' })).toContain('- examples/gear-train.js (skill mollama-solidline): Two spur gears');
             const cadSkill = SKILLS.find((skill) => skill.id === 'cadsmith-make-model');
             expect(cadSkill.files.some((one) => one.path === 'examples/gears/spur-gear.py')).toBe(false);
             expect(skillFileText(cadSkill, 'examples/gears/spur-gear.py')).toBeNull();
@@ -7587,14 +7590,14 @@ ${NOTHING_CAME}`);
 
                 // A whole object: every part a closed solid, each touching the one it sits on; shown and offered.
                 const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', size: '227 x 125 x 252', code: lamp }]]);
-                expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page; its STL, GLB and 3MF files are offered/);
+                expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page; its STL, GLB and 3MF files, its drawing \(SVG and PDF\) and a page of it are offered/);
                 // What it looks like from three sides, as text pictures a model that cannot see can read.
                 expect(built.told).toMatch(/How it looks \(# is solid[\s\S]*Front, [0-9.,]+ × [0-9.,]+ mm:\n[.#]*#[\s\S]*Side, [\s\S]*Top, /);
                 expect(built.told).toContain('base: 140 × 100 × 18 mm, watertight');
                 expect(built.told).toContain('2 holes through');
                 expect(built.told).not.toMatch(/floats|pass into each other/);
                 expect(built.reply).toContain('<Frame template="mollama-solidline/view.html"');
-                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp-drawing.svg', 'lamp.3mf', 'lamp.glb', 'lamp.js', 'lamp.stl']);
+                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp-drawing.pdf', 'lamp-drawing.svg', 'lamp.3mf', 'lamp.glb', 'lamp.html', 'lamp.js', 'lamp.stl']);
                 // The drawing sheet: front, top and side views with the overall sizes.
                 expect(fs.readFileSync(path.join(work, 'output', 'lamp-drawing.svg'), 'utf8')).toMatch(/^<svg[\s\S]*>Top<[\s\S]*>Front<[\s\S]*>Right side<[\s\S]*>252</);
 
@@ -7626,7 +7629,7 @@ ${NOTHING_CAME}`);
                 const gears = await run([['solid_build', { name: 'gears', parts: 'big gear\nsmall gear\nrack\nouter ring\ninner ring\nfork', size: '160 x 170 x 40', code: moving }]]);
                 expect(gears.told).not.toMatch(/pass into each other|NOT watertight|cannot be read|small gear touches no/);
                 expect(gears.told).toMatch(/big gear: [\d.,]+ × [\d.,]+ × 8 mm, watertight/);
-                expect(gears.told).toMatch(/fork: [\d.,]+ × 16 × 40 mm, watertight[^\n]*1 hole through/);
+                expect(gears.told).toMatch(/fork: [\d.,]+ × 16 × 40 mm, watertight[^\n]*2 holes through; cut: hole through \(Ø6\.5\)/);
             } finally {
                 setSandboxClient(null);
                 delete process.env.SANDBOX_API_KEY;
@@ -7804,6 +7807,223 @@ ${NOTHING_CAME}`);
             expect(() => P.study('open', {})).toThrow(/give the joints it drives/);
             expect(() => P.part('x', P.box(1, 1, 1), { material: 'cheese' })).toThrow(/material cheese is not known/);
             expect(fs.readFileSync(new URL('../../server/instructions/library/mollama/mollama-solidline/view.html', import.meta.url), 'utf8')).toMatch(/\/\*JOINTS\*\/[\s\S]*id="play"|id="play"[\s\S]*\/\*JOINTS\*\//);
+        });
+
+        test('Solidline builds from a parts form: shapes placed on each other, holes cut for what goes through, joints that move, changes by part name, and steps it cannot do refused plainly', async () => {
+            const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-form-'));
+            const local = (where) => path.join(work, String(where).replace(/^\/root\/(?:work|job)\//, ''));
+            process.env.SANDBOX_API_KEY = 'rnd_test';
+            process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
+            process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
+            setSandboxClient({
+                create: async () => ({ id: 'sbx-form', status: 'running' }),
+                exec: async (id, line) => {
+                    let events = [{ type: 'exit', exit_code: 0 }];
+                    if (line.includes('timeout')) {
+                        fs.rmSync(path.join(work, 'output'), { recursive: true, force: true });
+                        fs.rmSync(path.join(work, 'solid-preview.obj'), { force: true });
+                        const ran = spawnSync(process.execPath, ['main.js'], { cwd: work, encoding: 'utf8' });
+                        events = [{ type: 'output', stream: 'stdout', data: ran.stdout }, { type: 'output', stream: 'stderr', data: ran.stderr }, { type: 'exit', exit_code: ran.status }];
+                    } else if (line.includes('find .')) {
+                        const made = [...(fs.existsSync(path.join(work, 'output')) ? fs.readdirSync(path.join(work, 'output')).map((one) => `output/${one}`) : []), ...(fs.existsSync(path.join(work, 'solid-preview.obj')) ? ['solid-preview.obj'] : [])];
+                        events = [{ type: 'output', stream: 'stdout', data: made.join('\n') }, { type: 'exit', exit_code: 0 }];
+                    }
+                    return (async function* () { yield* events; })();
+                },
+                upload: async (id, where, data) => { const file = local(where); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(data)); },
+                download: async (id, where) => ({ data: fs.readFileSync(local(where)) }),
+                terminate: async () => {}
+            });
+            try {
+                const chat = await readChat({ model: 'qwen2.5-coder:7b', skills: ['components', 'mollama-solidline'] });
+                const run = async (calls) => {
+                    state.chatCalls.length = 0;
+                    state.toolPlan = [calls];
+                    const { events } = await send(chat.id, { content: 'make me a cart' });
+                    return { told: state.chatCalls[1].messages.at(-1).content, reply: events.at(-1).reply.content, offered: state.chatCalls[0].tools.map((tool) => tool.function.name) };
+                };
+                const cart = [
+                    { make: 'base', shape: 'box', size: [120, 60, 10] },
+                    { make: 'post', shape: 'cylinder', radius: 6, height: 80, on: { part: 'base', face: 'top', offset: [-40, 0, 0] } },
+                    { make: 'arm', shape: 'box', size: [100, 12, 8], on: { part: 'post', face: 'top', offset: [44, 0, 0] } },
+                    { make: 'fork', shape: 'fork', gap: 14, arm: 4, height: 40, depth: 16, hole: 3, on: { part: 'base', face: 'bottom', offset: [40, 0, 0] } },
+                    { make: 'wheel', shape: 'cylinder', radius: 15, height: 10, turn: [0, 90, 0], between: 'fork' },
+                    { make: 'axle', shape: 'pin', radius: 3, length: 24, turn: [0, 90, 0], between: 'fork', through: ['fork', 'wheel'] },
+                    { make: 'lamp', shape: 'cone', bottom: 30, top: 10, height: 40, on: { part: 'arm', face: 'bottom', offset: [40, 0, 0] } },
+                    { do: 'hollow', part: 'lamp', wall: 2, open: ['bottom'] },
+                    { do: 'holes', part: 'base', face: 'top', diameter: 5, at: [[-50, -20], [-50, 20]] },
+                    { do: 'round', part: 'arm', radius: 2 },
+                    { joint: 'hinge', between: ['fork', 'wheel'] },
+                    { joint: 'hinge', between: ['post', 'arm'], axis: 'z', origin: [-40, 0, 90], limits: [-60, 60] }
+                ];
+
+                // The form is offered first; built, every part measured, the pin's holes cut, the wheel turning on it and
+                // the arm swinging with the lamp it carries, and the viewer given the joints to play.
+                const built = await run([['solid_parts', { name: 'cart', size: '134 x 60 x 150', steps: cart, materials: { axle: { preset: 'steel' }, wheel: { preset: 'rubber' } } }]]);
+                expect(built.offered.indexOf('solid_parts')).toBeLessThan(built.offered.indexOf('solid_build'));
+                expect(built.told).toMatch(/^Built cart and it is now drawn in the chat, part by part, for the user to turn and save as a page, with Play and a slider for each joint/);
+                expect(built.told).toMatch(/\nbase: 120 × 60 × 10 mm, watertight[^\n]*2 holes through/);
+                expect(built.told).toMatch(/\nwheel: 10 × 30 × 30 mm, watertight[^\n]*g of rubber, 1 hole through/);
+                expect(built.told).toMatch(/\naxle: 24 × 6 × 6 mm, watertight[^\n]*g of steel/);
+                expect(built.told).toContain("wheel (hinge, wheel on fork); axle fixed to fork; arm (hinge, arm on post, -60 to 60°)");
+                expect(built.told).toContain('lamp fixed to arm');
+                expect(built.told).toMatch(/Study "turn wheel", 24 positions: wheel 0 to 360°; no part passes into another\./);
+                expect(built.told).toMatch(/Study "move arm", 24 positions: arm -60 to 60°; no part passes into another\./);
+                expect(built.reply).toContain('<Part name="JOINTS">');
+
+                // Changed by name: the post grows and everything on it rises with it; lines are refused for a form.
+                const taller = await run([['solid_change', { set: { 'post.height': 100 } }]]);
+                expect(taller.told).toMatch(/\npost: 12 × 12 × 100 mm/);
+                expect(taller.told).toMatch(/^Built cart/);
+                const lines = await run([['solid_change', { change: [{ lines: '2-3', replace: 'x' }] }]]);
+                expect(lines.told).toMatch(/This object was built from a form: change it by part name with set, steps or remove, never by lines\.[\s\S]*The parts are "base", "post", "arm"/);
+                const wrong = await run([['solid_change', { set: { 'cart.height': 1 } }]]);
+                expect(wrong.told).toMatch(/set "cart\.height": there is no part "cart"; the parts are "base", "post"/);
+                const gone = await run([['solid_change', { remove: ['lamp'], steps: [{ make: 'bell', shape: 'sphere', radius: 8, on: { part: 'arm', face: 'top', offset: [40, 0, 0] } }] }]]);
+                expect(gone.told).not.toMatch(/\nlamp:/);
+                expect(gone.told).toMatch(/\nbell: 16 × 16 × 16 mm, watertight/);
+                expect(gone.told).toContain('bell fixed to arm');
+
+                // A mistake names its step and the part, never a line; what Solidline cannot do is said with where to go.
+                const unknown = await run([['solid_parts', { name: 'thing', steps: [{ make: 'base', shape: 'box', size: [10, 10, 2] }, { make: 'blob', shape: 'blobby', radius: 3 }] }]]);
+                expect(unknown.told).toMatch(/step 2 \(make blob\): shape "blobby" is not known; shapes are box, cylinder/);
+                expect(unknown.told).toContain('solid_change by part name');
+                expect(unknown.told).not.toMatch(/Line \d|line \d/);
+                const organic = await run([['solid_parts', { name: 'duck', steps: [{ make: 'body', shape: 'organic', blobs: [] }] }]]);
+                expect(organic.told).toMatch(/step 1 \(make body\): Solidline has no organic blobs: use shape_build for that/);
+                const missing = await run([['solid_parts', { name: 'thing', steps: [{ make: 'lid', shape: 'box', size: [10, 10, 2], on: { part: 'box' } }] }]]);
+                expect(missing.told).toMatch(/step 1 \(make lid\): there is no part "box" yet; make the part it stands on first/);
+                const textSteps = await run([['solid_parts', { name: 'thing', steps: JSON.stringify([{ make: 'tile', shape: 'box', size: [40, 40, 4] }]) }]]);
+                expect(textSteps.told).toMatch(/^Built thing/);
+
+                // Gears on their hinges: the gear joint takes its teeth from the gears; shape tools and kit kinds as steps.
+                const mechanism = await run([['solid_parts', { name: 'works', size: '200 x 150 x 60', steps: [
+                    { make: 'plate', shape: 'box', size: [200, 150, 6] },
+                    { make: 'big', shape: 'gear', teeth: 30, module: 2, thick: 8, bore: 6.5, at: [-40, 30, 6.5] },
+                    { make: 'small', shape: 'gear', teeth: 16, module: 2, thick: 8, bore: 6.5, meshes: true, at: [6.25, 30, 6.5] },
+                    { joint: 'hinge', between: ['plate', 'big'], axis: 'z', origin: [-40, 30, 0] },
+                    { joint: 'hinge', between: ['plate', 'small'], axis: 'z', origin: [6.25, 30, 0] },
+                    { joint: 'gear', between: ['small', 'big'] },
+                    { make: 'cup', shape: 'cylinder', radius: 15, height: 30, on: { part: 'plate', offset: [60, -40, 0] } },
+                    { do: 'hollow', part: 'cup', wall: 2, open: ['top'] },
+                    { make: 'peg', shape: 'cylinder', radius: 3, height: 10, on: { part: 'plate', offset: [-80, -50, 0] } },
+                    { do: 'row', part: 'peg', count: 4, spacing: [12, 0, 0] },
+                    { make: 'knob', shape: 'torus', major: 8, minor: 3, at: [60, 40, 9] },
+                    { make: 'brick', shape: 'box', size: [30, 20, 10], on: { part: 'plate', offset: [0, -50, 0] } },
+                    { do: 'studs', part: 'brick', grid: { count: [3, 2], spacing: [8, 8] }, diameter: 4, height: 2 },
+                    { do: 'text', part: 'plate', text: 'SL', size: 10, depth: 1 },
+                    { make: 'bracket', shape: 'box', size: [20, 20, 20], on: { part: 'plate', offset: [-85, 60, 0] } },
+                    { make: 'notch', shape: 'box', size: [10, 30, 10], at: [-85, 60, 21] },
+                    { do: 'cut', from: 'bracket', with: ['notch'] },
+                    { make: 'screw', shape: 'screw', size: 'M4', length: 10, on: { part: 'plate', offset: [80, 60, 0] } }
+                ] }]]);
+                expect(mechanism.told).toMatch(/big \(hinge, big on plate\); small \(hinge, small on plate\);[^\n]*big driven by small \(gears, -0[.,]533\)/);
+                expect(mechanism.told).toMatch(/Study "turn small", 24 positions: big -192 to 0°, small 0 to 360°; no part passes into another\./);
+                expect(mechanism.told).toMatch(/\ncup: 30 × 30 × 30 mm, watertight/);
+                expect(mechanism.told).toMatch(/\npeg: 42 × 6 × 10 mm/);
+                expect(mechanism.told).toMatch(/\nknob: 22 × 22 × 6 mm, watertight/);
+                expect(mechanism.told).toMatch(/\nbracket: 20 × 20 × 20 mm, watertight/);
+                expect(mechanism.told).not.toMatch(/\nnotch:/);
+            } finally {
+                setSandboxClient(null);
+                delete process.env.SANDBOX_API_KEY;
+                delete process.env.SANDBOX_WORKSPACE_ID;
+                delete process.env.SANDBOX_SNAPSHOT;
+                fs.rmSync(work, { recursive: true, force: true });
+            }
+        });
+
+        test('Solidline\'s own command builds and checks an object anywhere Node runs: the engineering plan, routed cables, details, the critic\'s question, the sheet with its bill of materials and PDF, and the page with its scene', () => {
+            const skill = fileURLToPath(new URL('../../server/instructions/library/mollama/mollama-solidline/', import.meta.url));
+            const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-cli-'));
+            const run = (form, extra = []) => {
+                fs.writeFileSync(path.join(work, 'lamp.json'), JSON.stringify(form));
+                const ran = spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', 'lamp.json', '--out', 'out', '--preview', 'preview.obj', ...extra], { cwd: work, encoding: 'utf8' });
+                return { text: ran.stdout, result: JSON.parse(ran.stdout.split('\n').find((line) => line.startsWith('SOLID ')).slice(6)) };
+            };
+            const steps = [
+                { make: 'base', shape: 'box', size: [160, 120, 12], round: 6 },
+                { make: 'post', shape: 'cylinder', radius: 8, height: 150, on: { part: 'base', offset: [-50, 0, 0] } },
+                { make: 'head', shape: 'cone', bottom: 40, top: 14, height: 40, on: { part: 'post', face: 'top' } },
+                { do: 'hollow', part: 'head', wall: 2, open: ['bottom'] },
+                { make: 'knob', shape: 'cylinder', radius: 10, height: 12, on: { part: 'base', offset: [50, 30, 0] } },
+                { do: 'knurl', part: 'knob', pitch: 2 },
+                { make: 'screw', shape: 'screw', size: 'M4', length: 10, on: { part: 'base', offset: [60, -40, 0] }, through: ['base'] },
+                { make: 'cable', shape: 'route', radius: 2, from: { part: 'knob', at: 'front' }, to: { part: 'post', at: 'right' }, via: [{ part: 'base', at: 'top' }] }
+            ];
+            const plan = {
+                does: 'A desk lamp: a post on a weighted base holds a shade; a knob turns it on.',
+                truth: [{ part: 'base', measure: 'width', value: 160, source: 'a desk lamp base' }, { part: 'post', measure: 'height', value: 300, source: 'a guess' }],
+                moves: [{ part: 'knob', range: [0, 90] }],
+                assembly: [{ join: ['base', 'post'], by: 'screw', fastener: 'bolt' }, { join: ['post', 'head'], by: 'luck' }],
+                parts: { base: ['base'], structure: ['post'], subject: ['head'], controls: ['knob'], fasteners: ['screw'], housing: ['head'], gizmos: ['cable'] }
+            };
+            try {
+                // The plan is checked: a motion with no joint, a hold that is no fastener, a fastener that is no part, a
+                // size off its truth and a role that is not one.
+                const first = run({ name: 'lamp', size: '170 x 120 x 200', steps, plan });
+                expect(first.text).toMatch(/^Not built right yet\./);
+                expect(first.text).toContain('The plan says knob moves ([0,90]), but no joint moves it: give it a hinge or a slide.');
+                expect(first.text).toContain('The assembly joins post and head by "luck": say what holds them (a screw, a pin, a fit, glue, a snap).');
+                expect(first.text).toContain('The assembly fastens base and post with bolt, but there is no part bolt: build it, or name the part that does.');
+                expect(first.text).toContain('post is 150 mm in height, but the plan\'s truth says 300 mm (a guess).');
+                expect(first.text).toContain('gizmos is not one.');
+                expect(first.text).toContain('screw is a fastener in the plan, but the assembly does not say what it holds.');
+                expect(first.text).toMatch(/Fix these, run it again, and read the report again\.\nSOLID /);
+
+                // Mended: built, with the details the real object has and the critic's question; every file written.
+                const good = { ...plan, truth: [plan.truth[0]], assembly: [{ join: ['base', 'post'], by: 'screw', fastener: 'screw' }, { join: ['post', 'head'], by: 'fit' }, { join: ['base', 'knob'], by: 'snap' }], parts: { ...plan.parts, gizmos: undefined } };
+                delete good.parts.gizmos;
+                const built = run({ name: 'lamp', size: '170 x 120 x 200', steps: [...steps, { joint: 'hinge', between: ['base', 'knob'], axis: 'z', origin: [50, 30, 0], limits: [0, 90] }], plan: good });
+                expect(built.text).toMatch(/^Built lamp; files in out: lamp\.stl, lamp\.glb, lamp\.3mf, lamp\.json, lamp-drawing\.svg, lamp-drawing\.pdf, lamp\.html\./);
+                expect(built.text).toContain('Study "move knob", 24 positions: knob 0 to 90°; no part passes into another.');
+                expect(built.text).toContain('- A screw or bolt usually has a washer under its head (washer).');
+                expect(built.text).toMatch(/Before you say it is done, compare the three views[^\n]*say in one line what still differs\.\nSOLID /);
+                expect(built.result.report.once).toEqual([]);
+                // What was cut out of each part, one line a part: the screw's blind hole, the shade hollowed, the clamp's hole.
+                expect(built.text).toMatch(/\nbase: [^\n]*; cut: blind hole Ø4, 10 mm deep from the top for screw\n/);
+                expect(built.text).toMatch(/\nhead: [^\n]*; cut: hollowed to a 2 mm wall, open at the bottom\n/);
+                expect(built.text).toMatch(/\ncable clamp 1: [^\n]*; cut: hole through \(Ø4\)\n/);
+                // The sheet has a bill of materials and a title block; the PDF is a page of it.
+                const sheet = fs.readFileSync(path.join(work, 'out', 'lamp-drawing.svg'), 'utf8');
+                expect(sheet).toMatch(/>Part<[\s\S]*>Count<[\s\S]*>Material<[\s\S]*>cable clamp 1</);
+                expect(sheet).toMatch(/>lamp<[\s\S]*7 parts · [\d.]+ g · sizes in mm/);
+                expect(fs.readFileSync(path.join(work, 'out', 'lamp-drawing.pdf'), 'latin1')).toMatch(/^%PDF-1\.4[\s\S]*\(knob\) Tj[\s\S]*\/BaseFont \/Helvetica[\s\S]*%%EOF\n$/);
+                // The knob's knurl is written as lines on the part; the page carries the scene: roles, the assembly order,
+                // the housing Open fades and the frame's title.
+                expect(fs.readFileSync(path.join(work, 'preview.obj'), 'utf8')).toMatch(/\no knob\n[\s\S]*\nl \d+ \d+\n/);
+                const page = fs.readFileSync(path.join(work, 'out', 'lamp.html'), 'utf8');
+                const scene = JSON.parse(Buffer.from(page.match(/const JOINTS = `\s*([A-Za-z0-9+/=]+)\s*`/)[1], 'base64').toString('utf8'));
+                expect(scene.roles).toMatchObject({ base: 'base', post: 'structure', head: 'subject', knob: 'controls', screw: 'fasteners', cable: 'structure' });
+                expect(scene.order.slice(0, 4)).toEqual(['base', 'post', 'head', 'knob']);
+                expect(scene.shells).toEqual(['head']);
+                expect(scene.leave.post).toEqual([0, 0, 1]);
+                expect(scene.info).toMatchObject({ title: 'lamp', size: [170, 120, 202] });
+                expect(page).toContain('<title>lamp</title>');
+
+                // A cable routed through a part is told which part, and where it should start.
+                const through = run({ name: 'lamp', steps: [
+                    { make: 'base', shape: 'box', size: [160, 120, 12] },
+                    { make: 'wall', shape: 'box', size: [10, 120, 60], on: { part: 'base', offset: [0, 0, 0] } },
+                    { make: 'left', shape: 'box', size: [20, 20, 20], on: { part: 'base', offset: [-60, 0, 0] } },
+                    { make: 'right', shape: 'box', size: [20, 20, 20], on: { part: 'base', offset: [60, 0, 0] } },
+                    { make: 'cable', shape: 'route', radius: 2, from: { part: 'left', at: 'right' }, to: { part: 'right', at: 'left' } }
+                ] });
+                expect(through.text).toMatch(/cable passes through wall \([\d.,]+ mm³\): route it past wall with via/);
+
+                // A script with no plan is asked for one; the CLI says how to call it.
+                fs.writeFileSync(path.join(work, 'box.js'), "return [P.part('box', P.box(10, 10, 10))];");
+                const script = spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', 'box.js'], { cwd: work, encoding: 'utf8' }).stdout;
+                expect(script).toMatch(/^Not built right yet\. 1 to fix in box:\nGive the plan with the build/);
+                // A cutter that misses, a pocket, an opening, a hole and a split are each said.
+                fs.writeFileSync(path.join(work, 'plate.js'), "const plate = P.box(60, 40, 6);\nreturn [P.part('plate', P.cut(plate, P.cyl(3, 20).move(100, 0, -5), P.box(20, 10, 3).move(0, 0, 4), P.box(70, 4, 10).move(0, 0, -2), P.cyl(4, 20).move(-20, 0, -5)))];");
+                const cuts = spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', 'plate.js', '--parts', 'plate', '--size', '60 x 40 x 6'], { cwd: work, encoding: 'utf8' }).stdout;
+                expect(cuts).toContain('plate: 60 × 40 × 6 mm, watertight, 12,604.4 mm³, 15.6 g of pla, 2 separate pieces; cut: a cylinder cut nothing: it misses the part, pocket 20 × 10 mm, 2 mm deep from the top, opening through 4 × 6 mm, hole through (Ø8), the cuts split it into 2 pieces');
+                expect(cuts).toContain('Note: a cut in plate removed nothing: its cutter misses the part');
+                expect(spawnSync(process.execPath, [path.join(skill, 'solid.mjs')], { cwd: work, encoding: 'utf8' }).stdout).toMatch(/^Usage: node solid\.mjs build/);
+            } finally {
+                fs.rmSync(work, { recursive: true, force: true });
+            }
         });
 
         test('the Anatomy build runs the model\'s build script beside the skill\'s kit in a sandbox, opens the page it writes and shows it in the app\'s colours', async () => {
