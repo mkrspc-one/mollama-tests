@@ -7509,7 +7509,7 @@ ${NOTHING_CAME}`);
                 };
 
                 // A whole object: every part a closed solid, each touching the one it sits on; shown and offered.
-                const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', code: lamp }]]);
+                const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', size: '227 x 125 x 252', code: lamp }]]);
                 expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page; its STL, GLB and 3MF files are offered/);
                 // What it looks like from three sides, as text pictures a model that cannot see can read.
                 expect(built.told).toMatch(/How it looks \(# is solid[\s\S]*Front, [0-9.,]+ × [0-9.,]+ mm:\n[.#]*#[\s\S]*Side, [\s\S]*Top, /);
@@ -7523,7 +7523,7 @@ ${NOTHING_CAME}`);
 
                 // A part placed in the air is not shown: the model is told which part floats and how to place it.
                 const floating = await run([['solid_change', { change: [{ find: "const shade = P.place(P.cone(55, 18, SHADE_H), 'top', arm, 'right-bottom', { shift: [-30, 0, 0] });", replace: 'const shade = P.cone(55, 18, SHADE_H).move(400, 0, 0);' }] }]]);
-                expect(floating.told).toMatch(/^Not shown yet\. 1 to fix in lamp:\nshade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
+                expect(floating.told).toMatch(/^Not shown yet\. 2 to fix in lamp:\nIt is 525 mm wide \(x\), but the plan says 227 mm\. Every shape starts standing upright[^\n]*\nshade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
 
                 // A mistake in the script names its line, and the kept script can be mended without sending it again.
                 const broken = await run([['solid_change', { change: [{ find: 'P.box(BASE_W, BASE_D, BASE_H, { r: 10 })', replace: 'P.box(BASE_W, 0, BASE_H)' }] }]]);
