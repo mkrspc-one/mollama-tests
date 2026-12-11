@@ -547,7 +547,7 @@ describe('Device, settings and setup endpoints', () => {
             expect(response.status).toBe(200);
             expect(response.data.steps.ollama).toBe(false);
             expect(response.data.ollama).toMatchObject({ available: false, code: 'OLLAMA_DOWN' });
-            expect(response.data.ollama.message).toMatch(/not running/i);
+            expect(response.data.ollama.message).toMatch(/not available right now/i);
             expect(response.data.ollama.action).toBeDefined();
         });
     });
@@ -8227,6 +8227,8 @@ ${NOTHING_CAME}`);
             expect(planJoinFaults(lampPlan, lampParts, [{ a: 'base', b: 'lowerArm', is: 'TOUCHING' }, { a: 'upperArm', b: 'base', is: 'TOUCHING' }, { a: 'shade', b: 'base', is: 'TOUCHING' }]))
                 .toEqual(['upperArm should join lowerArm by the plan, but it touches base. Place it with P.place against lowerArm.', 'shade should join upperArm by the plan, but it touches base. Place it with P.place against upperArm.']);
             expect(planJoinFaults(lampPlan, lampParts, [{ a: 'base', b: 'lowerArm', is: 'TOUCHING' }, { a: 'upperArm', b: 'pin1', is: 'CROSSING' }, { a: 'pin1', b: 'lowerArm', is: 'CROSSING' }, { a: 'shade', b: 'upperArm', is: 'TOUCHING' }])).toEqual([]);
+            // A common word ("the cone's base") does not name the part called base.
+            expect(planJoinFaults('shade: a cone, 80 mm across its base, at the end of the upper arm', lampParts, [{ a: 'shade', b: 'upperArm', is: 'TOUCHING' }])).toEqual([]);
             // The parts an article names, by rule: named twice, or once after "with a" and its kind; history left out, and
             // the object itself is not one of its parts; a describing word goes with a part when it is used twice.
             expect(objectParts('A kettle is a vessel with a lid, a spout and a handle.\n\n== History ==\nThe handle of 1890 had a wooden grip.\n\n== Electric kettles ==\nThe heating element sits under the flat bottom. The heating element is enclosed. The handle stays cool.', 'Kettle')).toEqual(['lid', 'spout', 'handle', 'heating element']);
