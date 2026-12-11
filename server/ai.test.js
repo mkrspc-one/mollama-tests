@@ -6161,7 +6161,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 11]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 12]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
@@ -7308,7 +7308,8 @@ ${NOTHING_CAME}`);
             expect(askedParts('Make a swivel caster: a top plate with four screw holes, a 608 bearing, a fork, a wheel and an axle bolt with a nut.', ['top_plate', 'bearing', 'fork', 'wheel', 'axle_bolt'])).toEqual(['nut']);
             // Every example script a model is given says first that it is a reference, never the answer.
             const solidSkill = SKILLS.find((one) => one.id === 'mollama-solidline');
-            const given = skillFileText(solidSkill, 'examples/desk-lamp.js', new Set(['mollama-solidline/examples/desk-lamp.js']));
+            const given = skillFileText(solidSkill, 'examples/desk-lamp.js', new Set(['mollama-solidline/examples/desk-lamp.js']), true);
+            expect(skillFileText(solidSkill, 'examples/desk-lamp.js', new Set(['mollama-solidline/examples/desk-lamp.js'])).startsWith('// A desk lamp')).toBe(true);
             expect(given.startsWith(`${EXAMPLE_NOTE}
 
 // A desk lamp`)).toBe(true);
@@ -7349,7 +7350,7 @@ ${NOTHING_CAME}`);
             expect(checked.breaks[0]).toMatch(/^Breaks: bracket bends/);
             expect(checked.faults).toContain('The plan\'s load is on gone, but there is no part gone.');
             expect(checked.lines.at(-1)).toMatch(/^It stands: centre of mass/);
-            expect(stabilityOf({ parts: [{ name: 'foot', mass: 1, size: [10, 10, 2], min: [0, 0, 0] }, { name: 'arm', mass: 50, size: [10, 10, 10], min: [200, 0, 2] }] }).tips).toBe(true);
+            expect(stabilityOf({ parts: [{ name: 'foot', mass: 1, size: [10, 10, 2], min: [0, 0, 0] }, { name: 'arm', mass: 50, size: [10, 10, 10], min: [200, 0, 20] }] }).tips).toBe(true);
         });
 
         test('a build script written out as a code block is built, never left for the person to run', async () => {
