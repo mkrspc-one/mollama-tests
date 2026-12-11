@@ -6161,7 +6161,7 @@ ${NOTHING_CAME}`);
             // Mollama's own two skills are in the library like every other, beside the Arena Master skill the Arena's master
             // model reads. The component pages beside the Components page are opened as components, not as files of a
             // skill, and no page is taken for a skill of its own.
-            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 7]]);
+            expect(SKILLS.filter((skill) => skill.source === 'mollama').map((skill) => [skill.id, skill.files.length])).toEqual([['components', 0], ['skill-map', 6], ['mollama-arena-master', 0], ['mollama-cad-specialist', 0], ['mollama-coding-specialist', 0], ['mollama-reasoning-specialist', 0], ['mollama-solidline', 11]]);
             expect(COMPONENT_PAGES.map((page) => page.name)).toEqual(expect.arrayContaining(['Audio', 'Frame', 'Video']));
             expect(COMPONENT_PAGES.map((page) => page.name)).not.toContain('components');
             expect(SKILLS.map((skill) => skill.id)).not.toEqual(expect.arrayContaining(['Frame']));
@@ -7555,7 +7555,8 @@ ${NOTHING_CAME}`);
             // The sandbox is stood in for by a folder here, where the job really runs with node: the kit, manifold and the
             // model's script go in as the server sends them, and what the job writes comes back.
             const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-'));
-            const local = (where) => path.join(work, String(where).replace(/^\/root\/(?:work|job)\//, ''));
+            // As in the real sandbox, the job file sits apart from the working folder it runs in.
+            const local = (where) => path.join(work, String(where).replace(/^\/root\/work\//, '').replace(/^\/root\/job\//, 'job/'));
             const lamp = fs.readFileSync(new URL('../../server/instructions/library/mollama/mollama-solidline/examples/desk-lamp.js', import.meta.url), 'utf8');
             process.env.SANDBOX_API_KEY = 'rnd_test';
             process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
@@ -7567,7 +7568,7 @@ ${NOTHING_CAME}`);
                     if (line.includes('timeout')) {
                         fs.rmSync(path.join(work, 'output'), { recursive: true, force: true });
                         fs.rmSync(path.join(work, 'solid-preview.obj'), { force: true });
-                        const ran = spawnSync(process.execPath, ['main.js'], { cwd: work, encoding: 'utf8' });
+                        const ran = spawnSync(process.execPath, [path.join('job', 'main.js')], { cwd: work, encoding: 'utf8' });
                         events = [{ type: 'output', stream: 'stdout', data: ran.stdout }, { type: 'output', stream: 'stderr', data: ran.stderr }, { type: 'exit', exit_code: ran.status }];
                     } else if (line.includes('find .')) {
                         const made = [...(fs.existsSync(path.join(work, 'output')) ? fs.readdirSync(path.join(work, 'output')).map((one) => `output/${one}`) : []), ...(fs.existsSync(path.join(work, 'solid-preview.obj')) ? ['solid-preview.obj'] : [])];
@@ -7641,7 +7642,8 @@ ${NOTHING_CAME}`);
 
         test('Solidline mechanisms move through their joints in the sandbox: each study checked for collisions, loops closed, targets measured, the joints played in the viewer, with ready-made parts and shape tools', async () => {
             const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-motion-'));
-            const local = (where) => path.join(work, String(where).replace(/^\/root\/(?:work|job)\//, ''));
+            // As in the real sandbox, the job file sits apart from the working folder it runs in.
+            const local = (where) => path.join(work, String(where).replace(/^\/root\/work\//, '').replace(/^\/root\/job\//, 'job/'));
             const example = (name) => fs.readFileSync(new URL(`../../server/instructions/library/mollama/mollama-solidline/examples/${name}.js`, import.meta.url), 'utf8');
             process.env.SANDBOX_API_KEY = 'rnd_test';
             process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
@@ -7653,7 +7655,7 @@ ${NOTHING_CAME}`);
                     if (line.includes('timeout')) {
                         fs.rmSync(path.join(work, 'output'), { recursive: true, force: true });
                         fs.rmSync(path.join(work, 'solid-preview.obj'), { force: true });
-                        const ran = spawnSync(process.execPath, ['main.js'], { cwd: work, encoding: 'utf8' });
+                        const ran = spawnSync(process.execPath, [path.join('job', 'main.js')], { cwd: work, encoding: 'utf8' });
                         events = [{ type: 'output', stream: 'stdout', data: ran.stdout }, { type: 'output', stream: 'stderr', data: ran.stderr }, { type: 'exit', exit_code: ran.status }];
                     } else if (line.includes('find .')) {
                         const made = [...(fs.existsSync(path.join(work, 'output')) ? fs.readdirSync(path.join(work, 'output')).map((one) => `output/${one}`) : []), ...(fs.existsSync(path.join(work, 'solid-preview.obj')) ? ['solid-preview.obj'] : [])];
@@ -7811,7 +7813,8 @@ ${NOTHING_CAME}`);
 
         test('Solidline builds from a parts form: shapes placed on each other, holes cut for what goes through, joints that move, changes by part name, and steps it cannot do refused plainly', async () => {
             const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-form-'));
-            const local = (where) => path.join(work, String(where).replace(/^\/root\/(?:work|job)\//, ''));
+            // As in the real sandbox, the job file sits apart from the working folder it runs in.
+            const local = (where) => path.join(work, String(where).replace(/^\/root\/work\//, '').replace(/^\/root\/job\//, 'job/'));
             process.env.SANDBOX_API_KEY = 'rnd_test';
             process.env.SANDBOX_WORKSPACE_ID = 'tea-test';
             process.env.SANDBOX_SNAPSHOT = 'mollama-skills';
@@ -7822,7 +7825,7 @@ ${NOTHING_CAME}`);
                     if (line.includes('timeout')) {
                         fs.rmSync(path.join(work, 'output'), { recursive: true, force: true });
                         fs.rmSync(path.join(work, 'solid-preview.obj'), { force: true });
-                        const ran = spawnSync(process.execPath, ['main.js'], { cwd: work, encoding: 'utf8' });
+                        const ran = spawnSync(process.execPath, [path.join('job', 'main.js')], { cwd: work, encoding: 'utf8' });
                         events = [{ type: 'output', stream: 'stdout', data: ran.stdout }, { type: 'output', stream: 'stderr', data: ran.stderr }, { type: 'exit', exit_code: ran.status }];
                     } else if (line.includes('find .')) {
                         const made = [...(fs.existsSync(path.join(work, 'output')) ? fs.readdirSync(path.join(work, 'output')).map((one) => `output/${one}`) : []), ...(fs.existsSync(path.join(work, 'solid-preview.obj')) ? ['solid-preview.obj'] : [])];
