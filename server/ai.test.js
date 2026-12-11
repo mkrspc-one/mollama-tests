@@ -8,7 +8,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { slips as solidSlips, writingFault as solidWritingFault, planFaults as solidPlanFaults, joinFaults as planJoinFaults, formFaults as solidFormFaults } from '../../server/instructions/library/mollama/mollama-solidline/solid.mjs';
+import { slips as solidSlips, writingFault as solidWritingFault, planFaults as solidPlanFaults, joinFaults as planJoinFaults, formFaults as solidFormFaults, strengthOf, stabilityOf, physicsOf, quantity as loadQuantity } from '../../server/instructions/library/mollama/mollama-solidline/solid.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
@@ -7315,6 +7315,41 @@ ${NOTHING_CAME}`);
             const pairs = [{ a: 'gear', b: 'base', is: 'NEAR_GAP', gap: 2 }];
             expect(solidFormFaults([{ kind: 'on', a: 'gear', b: 'base', lift: 2 }], pairs)).toEqual([]);
             expect(solidFormFaults([{ kind: 'on', a: 'gear', b: 'base', lift: 0 }], pairs)[0]).toMatch(/do not touch \(2 mm apart\)/);
+        });
+
+        test('Solidline works out strength, sag, buckling, twist, pressure and flow from the part as built, and says the size that would pass', () => {
+            // Units as written, in N, MPa, N·mm and L/min.
+            expect(loadQuantity('10 kg', 'force')).toBeCloseTo(98.1);
+            expect(loadQuantity('6 bar', 'pressure')).toBeCloseTo(0.6);
+            expect(loadQuantity('15 N·m', 'torque')).toBe(15000);
+            expect(loadQuantity(2, 'torque')).toBe(2000);
+            // A 4 mm PLA bracket holding 10 kg at the end of 200 mm breaks; 15 mm would pass (stress falls with depth squared).
+            const bracket = strengthOf({ part: 'bracket', mass: '10 kg', at: 'end' }, { name: 'bracket', material: 'pla', size: [200, 30, 4], volume: 200 * 30 * 4 });
+            expect(bracket.sf).toBeCloseTo(35 / 245.25, 2);
+            expect(bracket.text).toMatch(/about 15 mm \(now 4\)/);
+            // An 8 mm steel shaft under 15 N·m: 16T/(πd³) = 149 MPa.
+            const shaft = strengthOf({ part: 'shaft', torque: '15 N·m' }, { name: 'shaft', material: 'steel', size: [8, 8, 120], volume: Math.PI * 16 * 120 });
+            expect(shaft.text).toMatch(/twisted by 15 N·m: 149 MPa/);
+            // A 10 mm PLA post 400 mm tall, free at the top, buckles at π²EI/(2L)² = 26.5 N, long before it crushes.
+            const post = strengthOf({ part: 'post', kind: 'compress', mass: '30 kg' }, { name: 'post', material: 'pla', size: [10, 10, 400], volume: Math.PI * 25 * 400 });
+            expect(post.text).toMatch(/buckles at 26\.5 N/);
+            expect(post.sf).toBeLessThan(0.1);
+            // A PLA pipe Ø20 with a 16 mm bore at 6 bar: Lamé hoop stress 2.73 MPa; 20 L/min of water runs at 1.66 m/s, turbulent.
+            const pipe = { name: 'pipe', material: 'pla', size: [300, 20, 20], volume: Math.PI * (100 - 64) * 300 };
+            expect(strengthOf({ part: 'pipe', pressure: '6 bar' }, pipe).text).toMatch(/hoop stress 2\.73 MPa/);
+            expect(strengthOf({ part: 'pipe', flow: '20 L/min', fluid: 'water' }, pipe).text).toMatch(/1\.66 m\/s, Reynolds [\d,]+ \(turbulent\)/);
+            // A solid bar holding pressure has no bore to hold it in.
+            expect(strengthOf({ part: 'rod', pressure: '2 bar' }, { name: 'rod', material: 'steel', size: [20, 20, 100], volume: Math.PI * 100 * 100 }).text).toMatch(/has no bore/);
+            // A pin in a clevis shares its load between two faces, by its shank, not its heads.
+            const pin = strengthOf({ part: 'hinge pin', force: '25 N', planes: 'double' }, { name: 'hinge pin', material: 'steel', size: [5, 270, 5], volume: Math.PI * 6.25 * 270 });
+            expect(pin.text).toMatch(/across two faces \(in a clevis\): 0\.64 MPa/);
+            // The report: under 1 breaks (held every time), under 2 is a fault, and whether it stands.
+            const facts = { parts: [{ name: 'base', material: 'steel', size: [100, 100, 10], volume: 1e5, mass: 785, min: [-50, -50, 0] }, { name: 'bracket', material: 'pla', size: [200, 30, 4], volume: 24000, mass: 30, min: [-100, -15, 10] }] };
+            const checked = physicsOf({ loads: [{ part: 'bracket', mass: '10 kg' }, { part: 'gone', force: 5 }] }, facts);
+            expect(checked.breaks[0]).toMatch(/^Breaks: bracket bends/);
+            expect(checked.faults).toContain('The plan\'s load is on gone, but there is no part gone.');
+            expect(checked.lines.at(-1)).toMatch(/^It stands: centre of mass/);
+            expect(stabilityOf({ parts: [{ name: 'foot', mass: 1, size: [10, 10, 2], min: [0, 0, 0] }, { name: 'arm', mass: 50, size: [10, 10, 10], min: [200, 0, 2] }] }).tips).toBe(true);
         });
 
         test('a build script written out as a code block is built, never left for the person to run', async () => {
