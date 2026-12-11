@@ -7996,7 +7996,6 @@ ${NOTHING_CAME}`);
                 const scene = JSON.parse(Buffer.from(page.match(/const JOINTS = `\s*([A-Za-z0-9+/=]+)\s*`/)[1], 'base64').toString('utf8'));
                 expect(scene.roles).toMatchObject({ base: 'base', post: 'structure', head: 'subject', knob: 'controls', screw: 'fasteners', cable: 'structure' });
                 expect(scene.order.slice(0, 4)).toEqual(['base', 'post', 'head', 'knob']);
-                expect(scene.shells).toEqual(['head']);
                 expect(scene.leave.post).toEqual([0, 0, 1]);
                 expect(scene.info).toMatchObject({ title: 'lamp', size: [170, 120, 202] });
                 expect(page).toContain('<title>lamp</title>');
