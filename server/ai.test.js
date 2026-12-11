@@ -7331,9 +7331,9 @@ ${NOTHING_CAME}`);
             // An 8 mm steel shaft under 15 N·m: 16T/(πd³) = 149 MPa.
             const shaft = strengthOf({ part: 'shaft', torque: '15 N·m' }, { name: 'shaft', material: 'steel', size: [8, 8, 120], volume: Math.PI * 16 * 120 });
             expect(shaft.text).toMatch(/twisted by 15 N·m: 149 MPa/);
-            // A 10 mm PLA post 400 mm tall, free at the top, buckles at π²EI/(2L)² = 26.5 N, long before it crushes.
+            // A 10 mm printed PLA post (E 2300 MPa, as measured) 400 mm tall, free at the top, buckles at π²EI/(2L)² = 17.4 N, long before it crushes.
             const post = strengthOf({ part: 'post', kind: 'compress', mass: '30 kg' }, { name: 'post', material: 'pla', size: [10, 10, 400], volume: Math.PI * 25 * 400 });
-            expect(post.text).toMatch(/buckles at 26\.5 N/);
+            expect(post.text).toMatch(/buckles at 17\.4 N \(Euler/);
             expect(post.sf).toBeLessThan(0.1);
             // A PLA pipe Ø20 with a 16 mm bore at 6 bar: Lamé hoop stress 2.73 MPa; 20 L/min of water runs at 1.66 m/s, turbulent.
             const pipe = { name: 'pipe', material: 'pla', size: [300, 20, 20], volume: Math.PI * (100 - 64) * 300 };
