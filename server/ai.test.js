@@ -7315,7 +7315,8 @@ ${NOTHING_CAME}`);
 // A desk lamp`)).toBe(true);
             const pairs = [{ a: 'gear', b: 'base', is: 'NEAR_GAP', gap: 2 }];
             expect(solidFormFaults([{ kind: 'on', a: 'gear', b: 'base', lift: 2 }], pairs)).toEqual([]);
-            expect(solidFormFaults([{ kind: 'on', a: 'gear', b: 'base', lift: 0 }], pairs)[0]).toMatch(/do not touch \(2 mm apart\)/);
+            expect(solidFormFaults([{ kind: 'on', a: 'gear', b: 'base', lift: 0 }], pairs)[0]).toMatch(/^Note: gear sits 2 mm off base's face/);
+            expect(solidFormFaults([{ kind: 'on', a: 'gear', b: 'base', lift: 0 }], [{ a: 'gear', b: 'base', is: 'NEAR_GAP', gap: 6 }])[0]).toMatch(/do not touch \(6 mm apart\)/);
         });
 
         test('Solidline works out strength, sag, buckling, twist, pressure and flow from the part as built, and says the size that would pass', () => {
