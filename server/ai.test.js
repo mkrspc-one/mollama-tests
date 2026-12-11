@@ -7311,7 +7311,7 @@ ${NOTHING_CAME}`);
             expect(scriptAsBuild(['```python', 'print(1)', '```'].join('\n'), [fn('cad_build')]).calls).toEqual([]);
             // Slips a change leaves in a Solidline script are mended before it runs: the last of a declaration written twice
             // stays, and a second list of parts after the returned one goes.
-            expect(solidSlips(["const B = P.box(1, 1, 1);", "const B = P.box(2, 2, 2);", "return [", "  P.part('b', B),", "];", "  P.part('b', B),", "];"].join('\n'))).toEqual({ code: ["const B = P.box(2, 2, 2);", "return [", "  P.part('b', B),", "];"].join('\n'), said: ['B'], tail: true });
+            expect(solidSlips(["const B = P.box(1, 1, 1);", "const B = P.box(2, 2, 2);", "return [", "  P.part('b', B),", "];", "  P.part('b', B),", "];"].join('\n'))).toEqual({ code: ["const B = P.box(2, 2, 2);", "return [", "  P.part('b', B),", "];"].join('\n'), said: ['B'], tail: true, stripped: 0 });
             // A script that cannot be read is told the line before any sandbox is asked, and an end that came too soon names
             // the bracket left open.
             expect(solidWritingFault("const a = P.box(1, 2, 3);\nreturn [P.part('a', a)];")).toBeNull();
@@ -7881,7 +7881,12 @@ ${NOTHING_CAME}`);
                 const lines = await run([['solid_change', { change: [{ lines: '2-3', replace: 'x' }] }]]);
                 expect(lines.told).toMatch(/This object was built from a form: change it by part name with set, steps or remove, never by lines\.[\s\S]*The parts are "base", "post", "arm"/);
                 const wrong = await run([['solid_change', { set: { 'cart.height': 1 } }]]);
-                expect(wrong.told).toMatch(/set "cart\.height": there is no part "cart"; the parts are "base", "post"/);
+                expect(wrong.told).toMatch(/set "cart\.height": that names no step; the parts are "base", "post"[^\n]*the joints are "wheel\.joint" \(step 11, hinge\), "arm\.joint" \(step 12, hinge\)/);
+                // A joint is changed by the part it moves, and a step taken out by its number.
+                const limited = await run([['solid_change', { set: { 'wheel.joint.limits': [0, 90] } }]]);
+                expect(limited.told).toContain('wheel (hinge, wheel on fork, 0 to 90°)');
+                const byNumber = await run([['solid_change', { remove: ['99'] }]]);
+                expect(byNumber.told).toMatch(/remove "99": there is no step 99; there are 12\./);
                 const gone = await run([['solid_change', { remove: ['lamp'], steps: [{ make: 'bell', shape: 'sphere', radius: 8, on: { part: 'arm', face: 'top', offset: [40, 0, 0] } }] }]]);
                 expect(gone.told).not.toMatch(/\nlamp:/);
                 expect(gone.told).toMatch(/\nbell: 16 × 16 × 16 mm, watertight/);
@@ -8023,6 +8028,100 @@ ${NOTHING_CAME}`);
                 expect(cuts).toContain('plate: 60 × 40 × 6 mm, watertight, 12,604.4 mm³, 15.6 g of pla, 2 separate pieces; cut: a cylinder cut nothing: it misses the part, pocket 20 × 10 mm, 2 mm deep from the top, opening through 4 × 6 mm, hole through (Ø8), the cuts split it into 2 pieces');
                 expect(cuts).toContain('Note: a cut in plate removed nothing: its cutter misses the part');
                 expect(spawnSync(process.execPath, [path.join(skill, 'solid.mjs')], { cwd: work, encoding: 'utf8' }).stdout).toMatch(/^Usage: node solid\.mjs build/);
+            } finally {
+                fs.rmSync(work, { recursive: true, force: true });
+            }
+        });
+
+        test('Solidline takes what a model plainly means and says what it assumed: joints with no origin or axis, chained calls, lines that make P, other names for fields and joints, coordinates as anchors, relations kept after changes, sizes that cannot all hold', () => {
+            const skill = fileURLToPath(new URL('../../server/instructions/library/mollama/mollama-solidline/', import.meta.url));
+            const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-lenient-'));
+            const run = (file, text, extra = []) => { fs.writeFileSync(path.join(work, file), text); return spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', file, '--out', 'out', ...extra], { cwd: work, encoding: 'utf8' }).stdout; };
+            try {
+                // Field and joint names a model uses, at as a place on the face, no origin or axis, and a size that
+                // cannot all hold for a round base: built, with each reading said.
+                const form = run('door.json', JSON.stringify({ name: 'door', size: '230 x 130 x 300', steps: [
+                    { make: 'base', shape: 'cylinder', d: 230, h: 20 },
+                    { make: 'post', shape: 'cylinder', r: 10, length: 200, on: { part: 'base' }, at: [40, 0, 0] },
+                    { make: 'arm', shape: 'box', w: 120, d: 12, h: 10, on: { part: 'post', face: 'top' } },
+                    { make: 'axle', shape: 'pin', size: 'M8', len: 30, on: { part: 'base' }, at: '-60,0,0' },
+                    { make: 'gearA', shape: 'gear', z: 20, m: 2, thickness: 8, on: { part: 'base', offset: [60, 60, 0] } },
+                    { joint: 'pivot', between: ['post', 'arm'] },
+                    { joint: 'rigid', between: ['base', 'post'] }
+                ] }));
+                expect(form).toMatch(/^Built door;/);
+                expect(form).toContain('Assumed: arm turns about z through (40, 0, 220), where arm meets post; give origin and axis to change it.');
+                expect(form).toContain("Note: the plan's 230 mm wide and 130 mm deep cannot both hold for a round object; it is 230 × 230 mm.");
+                expect(form).toContain('Assumed: step 1 (make base): read d as diameter, h as height, radius 115 from diameter 230.');
+                expect(form).toContain('Assumed: step 4 (make axle): read len as length, M8 as diameter 8, radius 4 from diameter 8.');
+                expect(form).toContain("Assumed: step 2 (make post): at [40,0,0] read as where on base's top it sits.");
+                expect(form).toContain('Assumed: step 5 (make gearA): read thickness as thick, z as teeth, m as module.');
+                expect(form).toContain('Assumed: step 6: joint "pivot" read as hinge.');
+                expect(form).toContain('Assumed: step 7: joint "rigid" read as fixed.');
+                expect(form).toMatch(/\npost: 20 × 20 × 200 mm/);
+                // A field still missing names the shape's fields and an example; an unknown joint names the known ones.
+                expect(run('post.json', JSON.stringify({ name: 'x', steps: [{ make: 'post', shape: 'cylinder', radius: 5 }] }))).toMatch(/^Nothing was built: step 1 \(make post\): height must be a number above 0, got undefined\. A cylinder takes radius, height, such as \{"make": "post"/);
+                expect(run('wobble.json', JSON.stringify({ name: 'x', steps: [{ make: 'a', shape: 'box', size: [10, 10, 10] }, { make: 'b', shape: 'box', size: [10, 10, 10], on: { part: 'a' } }, { joint: 'wobble', between: ['a', 'b'] }] }))).toMatch(/joint "wobble" is not known; joints are hinge \(also pivot, swivel\), slide \(also linear\)/);
+                // A part put back against the part it is on after that part changed, with what is placed on it.
+                const stand = run('stand.json', JSON.stringify({ name: 'stand', steps: [
+                    { make: 'plate', shape: 'box', size: [100, 100, 6] },
+                    { make: 'bearing', shape: 'bearing', catalogue: '608', on: { part: 'plate' } },
+                    { make: 'plinth', shape: 'box', size: [100, 100, 10], at: [0, 0, 6] },
+                    { do: 'join', parts: ['plate', 'plinth'], into: 'plate' }
+                ] }));
+                expect(stand).toMatch(/^Built stand;/);
+                expect(stand).toContain("Assumed: bearing was put back against plate's top after plate changed, with bearing inner.");
+                // A script: the lines that make P are taken out, chained place, a coordinate anchor, a hinge with nothing given.
+                const script = run('box.js', ["const { PartKit } = require('./kit/model.js');", "import { P } from './kit.js';", 'const P = PartKit(S, {});', 'const base = P.box(100, 60, 10);', "const lid = P.box(100, 60, 4).place('bottom', base, 'top');", "const peg = P.cyl(4, 20).place('bottom', base, [30, 0, 10]);", "P.hinge('lid', 'base', 'lid');", "return [P.part('base', base), P.part('lid', lid), P.part('peg', peg)];"].join('\n'), ['--parts', 'base\nlid\npeg', '--size', '100 x 60 x 30']);
+                expect(script).toContain('Assumed: the lines that made P were taken out: P is given.');
+                expect(script).toContain('Assumed: lid turns about z through (0, 0, 10), where lid meets base; give origin and axis to change it.');
+                expect(script).toMatch(/\npeg: 8 × 8 × 20 mm/);
+                expect(script).toMatch(/In "turn lid" lid and peg pass into each other/);
+                // A size given by its words checks only those axes.
+                const sized = run('tall.js', "return [P.part('pole', P.cyl(10, 300))];", ['--parts', 'pole', '--size', '300 tall']);
+                expect(sized).toMatch(/^Built tall;/);
+                expect(run('tall.js', "return [P.part('pole', P.cyl(10, 100))];", ['--parts', 'pole', '--size', '300 tall'])).toContain("It is 100 mm tall (z), but the plan says 300 mm.");
+            } finally {
+                fs.rmSync(work, { recursive: true, force: true });
+            }
+        });
+
+        test('Solidline never fails a build over the form\'s wording or order: steps written loosely, shape names mapped, lists as text, between on any part, joints in any order, sizes left out, pins put where their parts meet, and plan names it lacks noted', () => {
+            const skill = fileURLToPath(new URL('../../server/instructions/library/mollama/mollama-solidline/', import.meta.url));
+            const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-loose-'));
+            try {
+                fs.writeFileSync(path.join(work, 'box.json'), JSON.stringify({ name: 'gearbox', plan: { parts: { base: ['plate'], mechanism: ['g24', 'g12'], structure: ['side_panel'] } }, steps: [
+                    { type: 'gear', parts: 'g24, g12' },
+                    { part: 'plate', shape: 'Block', size: [160, 100, 6] },
+                    { name: 'p1', type: 'slab', size: [10, 10, 20], on: { part: 'plate', offset: [-70, -40, 0] } },
+                    { make: 'p2', shape: 'box', size: [10, 10, 20], on: { part: 'plate', offset: [-30, -40, 0] } },
+                    { make: 'bridge', shape: 'box', size: [30, 10, 10], between: 'p1 and p2' },
+                    { make: 'g24', shape: 'spur-gear', teeth: 24, module: 2, on: { part: 'plate' } },
+                    { make: 'g12', shape: 'gera', teeth: 12, module: 2, meshes: true, on: { part: 'plate', offset: [36.25, 0, 0] } },
+                    { kind: 'hinge', parent: 'plate', child: 'g24', axis: 'z' },
+                    { type: 'revolute', from: 'plate', to: 'g12', axis: 'z' },
+                    { make: 'fork', shape: 'fork', height: 36, hole: 3, on: { part: 'plate', offset: [50, -35, 0] } },
+                    { make: 'wheel', shape: 'cylinder', r: 10, h: 8, turn: [0, 90, 0], between: 'fork' },
+                    { make: 'bolt', shape: 'hex-bolt', d: 8, at: [-60, 35, 0], through: 'plate' },
+                    { nut: { on: { part: 'plate', offset: [70, 35, 0] } } },
+                    { make: 'arm', shape: 'box', size: [20, 20, 40], on: { part: 'plate', offset: [-40, 20, 0] } },
+                    { make: 'hinge pin', shape: 'pin', r: 2, length: 20, through: 'arm and plate' }
+                ] }));
+                const out = spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', 'box.json', '--out', 'out'], { cwd: work, encoding: 'utf8' }).stdout;
+                expect(out).toMatch(/^Built gearbox;/);
+                for (const said of [
+                    'Assumed: step 1: read as a gear joint.', 'Assumed: step 2: read as making plate.', 'Assumed: step 2 (make plate): shape "Block" read as box.',
+                    'Assumed: step 3 (make p1): shape "slab" read as box.', 'Assumed: step 5 (make bridge): between p1 and p2 read as centred midway between them.',
+                    'Assumed: step 6 (make g24): shape "spur-gear" read as gear.', 'Assumed: step 6 (make g24): took thick 10 (5 × module).', 'Assumed: step 7 (make g12): shape "gera" read as gear.',
+                    'Assumed: step 9: joint "revolute" read as hinge.', "Assumed: step 10 (make fork): took gap 8.5 (wheel's width and a running gap each side), arm 6 (a sixth of its height).",
+                    'Assumed: step 12 (make bolt): shape "hex-bolt" read as bolt.', 'Assumed: step 12 (make bolt): took length 14 (through what it fastens).', 'Assumed: step 13: read as making nut.',
+                    "Assumed: step 13 (make nut): took diameter 8 (its bolt's).", 'Assumed: step 15 (make hinge pin): put through arm and plate where they meet, at (-40, 20, 6).',
+                    'Note: the plan lists side_panel, but no part is called that'
+                ]) expect(out).toContain(said);
+                expect(out).toContain('g12 driven by g24 (gears, -2)');
+                expect(out).toMatch(/\narm: [^\n]*; cut: blind hole Ø4, 10 mm deep from the bottom for hinge pin\n/);
+                expect(out).toMatch(/\nbridge: 30 × 10 × 10 mm/);
+                expect(out).not.toMatch(/floats|cannot move/);
             } finally {
                 fs.rmSync(work, { recursive: true, force: true });
             }
