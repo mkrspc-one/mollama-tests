@@ -8024,7 +8024,8 @@ ${NOTHING_CAME}`);
                 // size off its truth and a role that is not one.
                 const first = run({ name: 'lamp', size: '170 x 120 x 200', steps, plan });
                 expect(first.text).toMatch(/^Not built right yet\./);
-                expect(first.text).toContain('The plan says knob moves ([0,90]), but no joint moves it: give it a hinge or a slide.');
+                // A part the plan says moves, with no joint in the form, is hinged to the part it is on.
+                expect(first.text).toMatch(/knob \(hinge, knob on \w+/);
                 expect(first.text).toContain('The assembly joins post and head by "luck": say what holds them (a screw, a pin, a fit, glue, a snap).');
                 expect(first.text).toContain('The assembly fastens base and post with bolt, but there is no part bolt: build it, or name the part that does.');
                 expect(first.text).toContain('post is 150 mm in height, but the plan\'s truth says 300 mm (a guess).');
