@@ -31,7 +31,7 @@ import {
     poolGroups, connectionProblems, subnetOf, privateKind, setToolConnector, ToolSignInError, TOOL_HEALTH, TOOL_CATALOGUE, TOOL_LOCAL_CATALOGUE, CLOUD_PROVIDERS, PROVIDER_HEALTH, setCloudFetch, ollamaOnlineNames, runsOnline, seal, unseal, foldersFrom, deviceGateway, DeviceGateway, cloudTitle
 } from '../../server/middleware/ai.middleware.js';
 import { Training, HubKey, Device, Setting, Download, PersonalModel, Chat, Prompt, Guide, GUIDE_STEPS, MANAGER_GUIDE_STEPS, deviceSchemas, modelSchemas, chatSchemas, promptSchemas, ToolServer, TOOL_HEALTH_STATES, toolSchemas, Provider, PROVIDER_HEALTH_STATES, providerSchemas, Skill, FileSearch, IndexedFile, ArenaRun, ArenaProject, Lab } from '../../server/models/ai.model.js';
-import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, forgetSavesInMemory, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures, unheardLinks, unlinked, offerHeld, WHOLE_EXAMPLE, skillFileText, askedParts, EXAMPLE_NOTE, solidPlanProblems, writesScripts, outlineLikeness } from '../../server/controllers/ai.controller.js';
+import { readLessons, trainSettings, trainNeeds, trainUpdates, trainNotes, settingsProblem, TRAIN_SETTINGS, TRAIN_GROUPS, trainBase, trainCandidates, trainOrigin, trainSearches, helperTerms, setTrainFetch, TRAIN_BASES, downloads, health, queue, SKILLS, DEFAULT_LIBRARY_SKILLS, COMPONENT_PAGES, COMPONENT_VALUES_PAGE, componentFaults, rankSkills, writtenToolCalls, readWordCalls, BUILTIN_TOOLS, waitingPermissions, setPermissionWait, setWordRoom, kitHelp, scriptHelp, kernelHelp, forgetWordy, readTextCalls, callResidue, runawayAt, habitsOf, DRAW_ASKED, fixedColours, todayLine, SKILL_SOURCES, MAX_CHAT_SKILLS, SUGGESTED_SKILLS, setHairlineWait, setToolCallLimit, skillLinks, stopReplies, recoverReplies, cutInput, conversationMb, skillParts, skillInParts, guideReminder, pagesGiven, nearSkill, promisedOnly, linkSummary, poolScene, setPoolRecheck, poolRoutes, gateAddress, forgetCloudList, cloudMatch, CLOUD_RULES, searchSkills, indexSkills, setSkillSearch, skillSearchState, writeSkillIndex, loadSkillIndex, SEARCH_MODEL, SEARCH_RULES, indexEarlier, indexFiles, setSkillRerank, resumeArenaRuns, arenaPlan, arenaHandedCode, arenaFallbackChoice, arenaCloudChoice, arenaRentalReady, setArenaRules, labPassages, labPairs, labClose, labExamItems, LAB_MARKS, modelShape, LAB_EXERCISES, LAB_RULES, hubEntry, mendValues, blankText, sumIn, dropShortOffers, strongSkill, tidyShort, routeOf, setRouteGate, requestNumbers, requestLimits, limitFaults, samplingFor, copySlip, copiedRun, onlyAsks, placeholderIn, SOURCE_ASKED, CANNOT_CHECK, spokenLanguage, redFlagIn, URGENT_CARE, childAsks, readingGrade, claimedUndone, trimTail, VAGUE_ANSWER, plainSearch, applyChanges, takeFromHL, writingFault, copiedExample, indentFault, tidyExports, setBuildPlans, partsMissing, planSize, sizeFault, objectText, scriptAsBuild, turnOnNamed, HERE_NOTES, hereNotes, mendStep, mendRefusal, firstFault, errorLine, mendsGiven, MEND_SAME, MEND_MOST, thinkFor, cardContext, alignBuild, shapeOf, stlPoints, referenceNames, referenceText, cadCallHelp, herePaths, buildToolsOnly, isBuildSkill, keepsThinking, buildClaim, BUILD_CLAIM_ASK, groundLine, planPieces, piecesFault, PLAN_MAY_BE_WRONG, replan, exportsElsewhere, noModelWhy, exampleGiven, HAIRLINE_GROUND, machineCards, machinePoolName, objectParts, searchRequest, followUpSearch, fileRecallLines, fileFormFaults, fileFormName, shapeSpecFaults, setShapesLibrary, forgetSavesInMemory, runSearchTool, readCurrent, feedItems, trustedSite, newWebMemory, unreadFigures, unheardLinks, unlinked, offerHeld, WHOLE_EXAMPLE, skillFileText, askedParts, EXAMPLE_NOTE, solidPlanProblems, solidTimeline, PART_FORMS, CAD_PARTS, cadPartForm, cadPartScript, writesScripts, outlineLikeness } from '../../server/controllers/ai.controller.js';
 import { setModelGuide, modelGuide, guideScore, setSpecialistScores, mollamaScore, engineOf, setGuideFetch, buildModelGuide, guideKey, strongCoder, STRONG_CODER, SPECIALISTS, specialistModel, readSweBench, readAider, scorePicks, SPECIALIST_PICKS_FILE, SERVERLESS_RULES, serverlessCents, runServerless, setServerlessFetch, specialistSkills, SPECIALIST_SKILL_CHARS, everyChoice, mediaChoices, setHubSizes } from '../../server/controllers/ai.controller.js';
 import { setModelScores, modelScore, estimateScore, shortScores, scoresTable, stepKinds, arenaScoreWarnings, MODEL_SCORES_FILE, arenaJuryChoice, arenaJuryVerdict, arenaStrongerChoice, arenaOverBudget, arenaPassages, ARENA_NO_CREDIT, ARENA_NONSENSE, dropScripts, slipFixes, tidyModel, cadQueryIn } from '../../server/controllers/ai.controller.js';
 
@@ -7372,6 +7372,20 @@ ${NOTHING_CAME}`);
             // A plan with every part, its size, what it sits on and each job with its parts and how is accepted.
             const good = { size: '280 x 220 x 120', does: 'Tilts a laptop to about 20 degrees on a leg', works: [{ job: 'holds the laptop', parts: ['top plate', 'lip'], how: 'it rests on the top plate against the lip' }, { job: 'sets the angle', parts: ['support leg'], how: 'the leg props the top plate' }], parts: [{ name: 'base plate', size: '280 x 220 x 6' }, { name: 'hinge', size: '280 x 12 x 12', sits_on: 'base plate' }, { name: 'top plate', size: '280 x 210 x 5', sits_on: 'hinge' }, { name: 'lip', size: '260 x 6 x 12', sits_on: 'top plate' }, { name: 'support leg', size: '180 x 60 x 4', sits_on: 'top plate' }], moves: [{ part: 'top plate', range: [0, 25] }] };
             expect(solidPlanProblems(good, { chat })).toEqual([]);
+            // The timeline leads the build: parts in the order they sit on each other, each with its shape's own fields,
+            // then joints and the check, then telling the user.
+            const caster = { parts: [{ name: 'wheel', shape: 'cylinder', between: ['fork', 'fork'] }, { name: 'fork', shape: 'fork', sits_on: 'plate' }, { name: 'plate', shape: 'box' }] };
+            const start = solidTimeline(caster, null);
+            expect(start.step).toBe(3);
+            expect(start.missing).toEqual(['plate', 'fork', 'wheel']);
+            expect(start.text).toMatch(/^TIMELINE: 1 Look it up ✓ · 2 Plan ✓ · 3 Parts \(0 of 3\) · 4 Joints and check · 5 Tell the user\nNEXT: Make the next parts with solid_parts/);
+            expect(start.text).toContain(`plate: {"make": "plate", "shape": "box", fill ${PART_FORMS.box}, then nothing (it stands on the ground)}`);
+            expect(start.text).toContain('fork: {"make": "fork", "shape": "fork", fill gap, arm, height, hole, then "on": {"part": "plate", "face": "top"}}');
+            const half = solidTimeline(caster, { steps: [{ make: 'plate' }, { make: 'fork' }] });
+            expect([half.step, half.missing]).toEqual([3, ['wheel']]);
+            expect(half.text).toContain('3 Parts (2 of 3)');
+            expect(solidTimeline(caster, { steps: [{ make: 'plate' }, { make: 'fork' }, { make: 'wheel' }] }).step).toBe(4);
+            expect(solidTimeline(caster, { steps: [{ make: 'plate' }, { make: 'fork' }, { make: 'wheel' }] }, { built: true }).text).toMatch(/4 Joints and check ✓ · 5 Tell the user\nNEXT: It is built and checked\. Tell the user now/);
             const knobHints = [];
             expect(solidPlanProblems({ ...good, parts: [...good.parts, { name: 'knob', sits_on: 'handle' }] }, { chat }, knobHints)).toEqual([]);
             expect(knobHints).toContain('knob has no size: give its size in mm.');
@@ -8081,6 +8095,25 @@ ${NOTHING_CAME}`);
                 expect(mechanism.told).toMatch(/\nknob: 22 × 22 × 6 mm, watertight/);
                 expect(mechanism.told).toMatch(/\nbracket: 20 × 20 × 20 mm, watertight/);
                 expect(mechanism.told).not.toMatch(/\nnotch:/);
+                // With a plan, parts are made a few at a time: each call adds to the parts already made, and the timeline
+                // says where it stands and what comes next, until it is built and checked.
+                setBuildPlans(true);
+                try {
+                    const works = [{ job: 'holds a peg', parts: ['tile', 'peg'], how: 'the peg stands on the tile' }];
+                    const planned = await run([['solid_plan', { name: 'stand', size: '40 x 40 x 9', does: 'holds a peg upright', works, parts: [{ name: 'tile', shape: 'box', width: 40, depth: 40, height: 4 }, { name: 'peg', shape: 'cylinder', diameter: 6, height: 5, sits_on: 'tile' }] }]]);
+                    expect(planned.told).toMatch(/TIMELINE: 1 Look it up ✓ · 2 Plan ✓ · 3 Parts \(0 of 2\)/);
+                    const first = await run([['solid_parts', { name: 'stand', steps: [{ make: 'tile', shape: 'box', width: 40, depth: 40, height: 4 }] }]]);
+                    expect(first.told).toMatch(/3 Parts \(1 of 2\)/);
+                    expect(first.told).toContain('peg: {"make": "peg", "shape": "cylinder", fill diameter, height, then "on": {"part": "tile", "face": "top"}}');
+                    expect(first.told).not.toMatch(/To improve:/);
+                    const second = await run([['solid_parts', { name: 'stand', steps: [{ make: 'peg', shape: 'cylinder', diameter: 6, height: 5, on: { part: 'tile', face: 'top' } }] }]]);
+                    expect(second.told).toMatch(/^Built stand/);
+                    expect(second.told).toMatch(/\ntile: 40 × 40 × 4 mm/);
+                    expect(second.told).toMatch(/\npeg: 6 × 6 × 5 mm/);
+                    expect(second.told).toMatch(/3 Parts \(2 of 2\) ✓ · 4 Joints and check ✓ · 5 Tell the user\nNEXT: It is built and checked/);
+                } finally {
+                    setBuildPlans(false);
+                }
             } finally {
                 setSandboxClient(null);
                 delete process.env.SANDBOX_API_KEY;
@@ -8088,6 +8121,40 @@ ${NOTHING_CAME}`);
                 delete process.env.SANDBOX_SNAPSHOT;
                 fs.rmSync(work, { recursive: true, force: true });
             }
+        });
+
+        test('Solidline takes CadSmith\'s parts library as ready-made parts: each part\'s sizes read from its script, set by the form, built to a mesh and placed like any part', () => {
+            // The library: every part's named sizes and the sizes that work, read from its own script; no 3D file is kept.
+            expect(Object.keys(CAD_PARTS)).toEqual(expect.arrayContaining(['compression-spring', 'hinge-leaf', 'shaft-with-keyway', 'ball-bearing-housing', 'wood-screw', 'hex-bolt']));
+            expect(Object.keys(CAD_PARTS)).not.toContain('tube');
+            expect(cadPartForm('compression-spring')).toMatch(/^wire_d \(2, wire diameter\), coil_d \(16, [^)]*\), free_length \(40, overall length\), pitch \(6, [^)]*\); sizes that work: wire_d 0\.5-5/);
+            // The script is the part's own, with the sizes given (its own names, numbers only) and one STL written.
+            const made = cadPartScript('compression-spring', { wire_d: 1.5, coil_d: 12, colour: 'red', pitch: 'tight' }, 'output/cadpart-0.stl');
+            expect(made.used).toEqual(['wire_d 1.5', 'coil_d 12']);
+            expect(made.script).toMatch(/^wire_d = 1\.5 +# wire diameter$/m);
+            expect(made.script).toMatch(/^pitch = 6 +#/m);
+            expect(made.script.match(/export_stl\(/g)).toHaveLength(1);
+            expect(made.script).toContain('export_stl(result, "output/cadpart-0.stl")');
+            expect(made.script).not.toContain('export_step(');
+
+            // The engine takes the built part as triangles from its STL file and places it like any other part.
+            const skill = fileURLToPath(new URL('../../server/instructions/library/mollama/mollama-solidline/', import.meta.url));
+            const work = fs.mkdtempSync(path.join(os.tmpdir(), 'solidline-mesh-'));
+            const corner = (x, y, z) => `vertex ${x} ${y} ${z}`;
+            const faces = [[[0, 0, 0], [0, 10, 0], [10, 10, 0]], [[0, 0, 0], [10, 10, 0], [10, 0, 0]], [[0, 0, 10], [10, 0, 10], [10, 10, 10]], [[0, 0, 10], [10, 10, 10], [0, 10, 10]],
+                [[0, 0, 0], [10, 0, 0], [10, 0, 10]], [[0, 0, 0], [10, 0, 10], [0, 0, 10]], [[0, 10, 0], [0, 10, 10], [10, 10, 10]], [[0, 10, 0], [10, 10, 10], [10, 10, 0]],
+                [[0, 0, 0], [0, 0, 10], [0, 10, 10]], [[0, 0, 0], [0, 10, 10], [0, 10, 0]], [[10, 0, 0], [10, 10, 0], [10, 10, 10]], [[10, 0, 0], [10, 10, 10], [10, 0, 10]]];
+            fs.mkdirSync(path.join(work, 'cadparts'));
+            fs.writeFileSync(path.join(work, 'cadparts', 'cadpart-1.stl'), `solid cube\n${faces.map((f) => `facet normal 0 0 0\nouter loop\n${f.map((v) => corner(...v)).join('\n')}\nendloop\nendfacet`).join('\n')}\nendsolid cube\n`);
+            fs.writeFileSync(path.join(work, 'block.json'), JSON.stringify({ name: 'block', steps: [{ make: 'base', shape: 'box', size: [40, 40, 4] }, { make: 'cube', shape: 'mesh', part: 'washer', meshFile: 'cadparts/cadpart-1.stl', on: { part: 'base', face: 'top' } }] }));
+            const ran = spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', 'block.json', '--out', 'out'], { cwd: work, encoding: 'utf8' });
+            expect(ran.stdout).toMatch(/^Built block/);
+            expect(ran.stdout).toMatch(/\ncube: 10 × 10 × 10 mm, watertight, 1,000 mm³/);
+            expect(ran.stdout).not.toMatch(/touches no other part|pass into each other/);
+            // A part whose script failed says so plainly.
+            fs.writeFileSync(path.join(work, 'block.json'), JSON.stringify({ name: 'block', steps: [{ make: 'base', shape: 'box', size: [40, 40, 4] }, { make: 'cube', shape: 'mesh', part: 'washer', meshFile: 'cadparts/missing.stl' }] }));
+            const failed = spawnSync(process.execPath, [path.join(skill, 'solid.mjs'), 'build', 'block.json', '--out', 'out'], { cwd: work, encoding: 'utf8' });
+            expect(failed.stdout).toMatch(/the ready-made part washer was not made/);
         });
 
         test('Solidline\'s own command builds and checks an object anywhere Node runs: the engineering plan, routed cables, details, the critic\'s question, the sheet with its bill of materials and PDF, and the page with its scene', () => {
