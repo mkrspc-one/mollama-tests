@@ -7662,19 +7662,20 @@ ${NOTHING_CAME}`);
                     state.chatCalls.length = 0;
                     state.toolPlan = [calls];
                     const { events } = await send(chat.id, { content: 'make me a desk lamp' });
-                    return { told: state.chatCalls[1].messages.at(-1).content, reply: events.at(-1).reply.content };
+                    return { told: state.chatCalls[1].messages.at(-1).content, reply: events.at(-1).reply.content, all: JSON.stringify(events) };
                 };
 
                 // A whole object: every part a closed solid, each touching the one it sits on; shown and offered.
                 const built = await run([['solid_build', { name: 'lamp', parts: 'base: 140 x 100 x 18\nstem: 16 x 220\narm: 180 x 14 x 14\nshade: 110 x 70', size: '227 x 125 x 252', code: lamp }]]);
-                expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page(?:, with Play and a slider for each joint so it moves as its joints say)?; its STL, GLB and 3MF files, its drawing \(SVG and PDF\) and a page of it are offered/);
+                expect(built.told).toMatch(/^Built lamp and it is now drawn in the chat, part by part, for the user to turn and save as a page(?:, with Play and a slider for each joint so it moves as its joints say)?; its STL, GLB and 3MF files, a zip of every part's own STL laid flat for printing, its drawing \(SVG and PDF\) and a page of it are offered/);
+                expect(built.all).toContain('lamp-parts.zip');
                 // What it looks like from three sides, as text pictures a model that cannot see can read.
                 expect(built.told).toMatch(/How it looks \(# is solid[\s\S]*Front, [0-9.,]+ × [0-9.,]+ mm:\n[.#]*#[\s\S]*Side, [\s\S]*Top, /);
                 expect(built.told).toContain('base: 140 × 100 × 18 mm, watertight');
                 expect(built.told).toContain('2 holes through');
                 expect(built.told).not.toMatch(/floats|pass into each other/);
                 expect(built.reply).toContain('<Frame template="mollama-solidline/view.html"');
-                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp-drawing.pdf', 'lamp-drawing.svg', 'lamp.3mf', 'lamp.glb', 'lamp.html', 'lamp.js', 'lamp.stl']);
+                expect(fs.readdirSync(path.join(work, 'output')).sort()).toEqual(['lamp-drawing.pdf', 'lamp-drawing.svg', 'lamp-parts.zip', 'lamp.3mf', 'lamp.glb', 'lamp.html', 'lamp.js', 'lamp.stl']);
                 // The drawing sheet: front, top and side views with the overall sizes.
                 expect(fs.readFileSync(path.join(work, 'output', 'lamp-drawing.svg'), 'utf8')).toMatch(/^<svg[\s\S]*>Top<[\s\S]*>Front<[\s\S]*>Right side<[\s\S]*>252</);
 
@@ -7707,6 +7708,12 @@ ${NOTHING_CAME}`);
                 expect(gears.told).not.toMatch(/pass into each other|NOT watertight|cannot be read|small gear touches no/);
                 expect(gears.told).toMatch(/big gear: [\d.,]+ × [\d.,]+ × 8 mm, watertight/);
                 expect(gears.told).toMatch(/fork: [\d.,]+ × 16 × 40 mm, watertight[^\n]*2 holes through; cut: hole through \(Ø6\.5\)/);
+                // A rod swinging on its pin inside a piston sweeps far more than itself, but only its end is in the
+                // piston, so the piston is given the slot it swings in.
+                const swing = "const piston = P.box(20, 20, 10);\nconst rod = P.link([0, 0], [60, 0], 6, 4, { z: 3 });\nP.hinge('rod', 'piston', 'rod', { at: [0, 0, 0] });\nP.study('swing', { rod: [-20, 20] }, { frames: 9 });\nreturn [P.part('piston', piston), P.part('rod', rod)];";
+                const swung = await run([['solid_build', { name: 'piston', parts: 'piston: 20 x 20 x 10\nrod: 60 x 6 x 4', size: '70 x 30 x 10', code: swing }]]);
+                expect(swung.told).not.toMatch(/pass into each other/);
+                expect(swung.told).toMatch(/piston has the room rod moves through cut out/);
             } finally {
                 setSandboxClient(null);
                 delete process.env.SANDBOX_API_KEY;
@@ -7973,6 +7980,9 @@ ${NOTHING_CAME}`);
                 expect(unknown.told).toMatch(/step 2 \(make blob\): shape "blobby" is not known; shapes are box, cylinder/);
                 expect(unknown.told).toContain('solid_change by part name');
                 expect(unknown.told).not.toMatch(/Line \d|line \d/);
+                // A link's end given as a part's name is that part's centre.
+                const named = await run([['solid_parts', { name: 'crank', steps: [{ make: 'base', shape: 'box', size: [80, 30, 4] }, { make: 'pin', shape: 'cylinder', radius: 2, height: 6, on: { part: 'base', face: 'top', offset: [-20, 0, 0] } }, { make: 'rod', shape: 'link', from: 'pin', to: [20, 0, 7], width: 6, thickness: 3 }] }]]);
+                expect(named.told).toMatch(/from "pin" read as the centre of pin, \[-20, 0, 7\]/);
                 const organic = await run([['solid_parts', { name: 'duck', steps: [{ make: 'body', shape: 'organic', blobs: [] }] }]]);
                 expect(organic.told).toMatch(/step 1 \(make body\): Solidline has no organic blobs: use shape_build for that/);
                 const missing = await run([['solid_parts', { name: 'thing', steps: [{ make: 'lid', shape: 'box', size: [10, 10, 2], on: { part: 'box' } }] }]]);
@@ -8062,7 +8072,7 @@ ${NOTHING_CAME}`);
                 const good = { ...plan, works: [{ job: 'gives light', parts: ['head'], how: 'the lamp in the head shines down' }, { job: 'switches on', parts: ['knob'], how: 'the knob turns a quarter turn on its hinge' }, { job: 'stands', parts: ['base', 'post'], how: 'the weighted base holds the post upright' }], truth: [plan.truth[0]], assembly: [{ join: ['base', 'post'], by: 'screw', fastener: 'screw' }, { join: ['post', 'head'], by: 'fit' }, { join: ['base', 'knob'], by: 'snap' }], parts: { ...plan.parts, gizmos: undefined } };
                 delete good.parts.gizmos;
                 const built = run({ name: 'lamp', size: '170 x 120 x 200', steps: [...steps, { joint: 'hinge', between: ['base', 'knob'], axis: 'z', origin: [50, 30, 0], limits: [0, 90] }], plan: good });
-                expect(built.text).toMatch(/^Built lamp; files in out: lamp\.stl, lamp\.glb, lamp\.3mf, lamp\.json, lamp-drawing\.svg, lamp-drawing\.pdf, lamp\.html\./);
+                expect(built.text).toMatch(/^Built lamp; files in out: lamp\.stl, lamp\.glb, lamp\.3mf, lamp-parts\.zip, lamp\.json, lamp-drawing\.svg, lamp-drawing\.pdf, lamp\.html\./);
                 expect(built.text).toContain('Study "move knob", 24 positions: knob 0 to 90°; no part passes into another.');
                 expect(built.text).toContain('- A screw or bolt usually has a washer under its head (washer).');
                 expect(built.text).toMatch(/Before you say it is done, compare the three views[^\n]*say in one line what still differs\.\nSOLID /);
