@@ -7707,8 +7707,9 @@ ${NOTHING_CAME}`);
                 // A part placed in the air is not shown: the model is told which part floats and how to place it.
                 const floating = await run([['solid_change', { change: [{ find: "const shade = P.place(shell, 'top', arm, 'right-bottom', { shift: [-30, 0, 0] });", replace: 'const shade = shell.move(400, 0, 0);' }] }]]);
                 // Told like every other build: what failed first, then the rest, then what to do next.
-                expect(floating.told).toMatch(/^FAILED \(attempt 1 of 8\): It is 525 mm wide \(x\), but the plan says 227 mm\. Every shape starts standing upright/);
-                expect(floating.told).toMatch(/shade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
+                // Only what makes it not whole holds it back (the floating shade); its size against the plan is something to improve.
+                expect(floating.told).toMatch(/^FAILED \(attempt 1 of 8\): shade touches no other part: it floats [0-9.,]+ mm from (arm|stem)\. Move it by \.move\(/);
+                expect(floating.told).toMatch(/To improve: It is 525 mm wide \(x\), but the plan says 227 mm/);
 
                 // A mistake in the script names its line, and the kept script can be mended without sending it again.
                 const broken = await run([['solid_change', { change: [{ find: 'P.box(BASE_W, BASE_D, BASE_H, { r: 10 })', replace: 'P.box(BASE_W, 0, BASE_H)' }] }]]);
@@ -7814,10 +7815,10 @@ ${NOTHING_CAME}`);
                 expect(play.studies[0].frames[18].crank).toBeCloseTo(91.268, 2);
 
                 // Links put in one layer pass into each other: the first collision is told with the joint values, the
-                // parts, how deep and where, and the object is not shown.
+                // parts, how deep and where; the whole object is still shown, with the collision as what to improve.
                 const layered = await run([['solid_change', { change: [{ find: 'const rocker = P.link(O4, B, W, T, { z: 2 * T + 1 });', replace: 'const rocker = P.link(O4, B, W, T, { z: T + 0.5 });' }] }]]);
-                expect(layered.told).toMatch(/^FAILED \(attempt 1 of 8\): In "turn" coupler and rocker pass into each other at crank = 0° \(position 1 of 72\), [\d.]+ mm deep, [\d.]+ mm³, around \[/);
-                expect(layered.reply).not.toContain('<Part name="JOINTS">');
+                expect(layered.told).toMatch(/^Built four_bar/);
+                expect(layered.told).toMatch(/To improve: In "turn" coupler and rocker pass into each other at crank = 0° \(position 1 of 72\), [\d.]+ mm deep, [\d.]+ mm³, around \[/);
 
                 // A loop whose pin is not where its parts meet is told so.
                 const off = await run([['solid_change', { change: [{ find: "P.loop('B', 'coupler', 'rocker', { at: B, axis: [0, 0, 1] });", replace: "P.loop('B', 'coupler', 'rocker', { at: [B[0] + 20, B[1], 0], axis: [0, 0, 1] });" }, { find: 'const rocker = P.link(O4, B, W, T, { z: T + 0.5 });', replace: 'const rocker = P.link(O4, B, W, T, { z: 2 * T + 1 });' }] }]]);
