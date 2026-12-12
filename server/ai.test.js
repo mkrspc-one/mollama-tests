@@ -7739,6 +7739,12 @@ ${NOTHING_CAME}`);
                 const swung = await run([['solid_build', { name: 'piston', parts: 'piston: 20 x 20 x 10\nrod: 60 x 6 x 4', size: '70 x 30 x 10', code: swing }]]);
                 expect(swung.told).not.toMatch(/pass into each other/);
                 expect(swung.told).toMatch(/piston has the room rod moves through cut out/);
+                // Two moving joints in a circle (the fork hung on the plate and the plate on the fork): the plate, made first,
+                // stays put and the joint hanging it is left out.
+                const circle = "const plate = P.box(60, 60, 5);\nconst fork = P.box(20, 20, 30).move(0, 0, 5);\nP.hinge('swivel', 'plate', 'fork', { at: [0, 0, 5], axis: [0, 0, 1] });\nP.hinge('back', 'fork', 'plate', { at: [0, 0, 5], axis: [0, 0, 1] });\nP.study('turn', { swivel: [0, 90] }, { frames: 5 });\nreturn [P.part('plate', plate), P.part('fork', fork)];";
+                const circled = await run([['solid_build', { name: 'swivel', parts: 'plate: 60 x 60 x 5\nfork: 20 x 20 x 30', size: '60 x 60 x 35', code: circle }]]);
+                expect(circled.told).toMatch(/back hung plate from fork, which made the joints go round in a circle; plate was made first, so it stays put/);
+                expect(circled.told).not.toMatch(/close loops with P\.loop/);
                 // A rod drawn in its crank's layer is moved along its hinge to sit beside the crank.
                 const layer = "const frame = P.box(160, 30, 5).move(55, 0, -5.5);\nconst crank = P.link([0, 0], [25, 0, 0], 10, 5, { z: 0 });\nconst pin = P.cyl(2, 12).move(25, 0, 0);\nconst rod = P.link([25, 0, 0], [105, 0, 0], 10, 5, { z: 0 });\nP.hinge('crank', 'frame', 'crank', { at: [0, 0, 0] });\nP.fix('pin', 'crank');\nP.hinge('rod', 'pin', 'rod', { at: [25, 0, 0] });\nP.study('turn', { crank: [0, 90] }, { frames: 7 });\nreturn [P.part('frame', frame), P.part('crank', crank), P.part('pin', pin), P.part('rod', rod)];";
                 const layered = await run([['solid_build', { name: 'crank', parts: 'frame: 160 x 30 x 5\ncrank: 35 x 10 x 5\npin: 4 x 4 x 12\nrod: 90 x 10 x 5', size: '160 x 30 x 15', code: layer }]]);
