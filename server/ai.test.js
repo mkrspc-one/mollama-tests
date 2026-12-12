@@ -7373,7 +7373,13 @@ ${NOTHING_CAME}`);
             const good = { size: '280 x 220 x 120', does: 'Tilts a laptop to about 20 degrees on a leg', works: [{ job: 'holds the laptop', parts: ['top plate', 'lip'], how: 'it rests on the top plate against the lip' }, { job: 'sets the angle', parts: ['support leg'], how: 'the leg props the top plate' }], parts: [{ name: 'base plate', size: '280 x 220 x 6' }, { name: 'hinge', size: '280 x 12 x 12', sits_on: 'base plate' }, { name: 'top plate', size: '280 x 210 x 5', sits_on: 'hinge' }, { name: 'lip', size: '260 x 6 x 12', sits_on: 'top plate' }, { name: 'support leg', size: '180 x 60 x 4', sits_on: 'top plate' }], moves: [{ part: 'top plate', range: [0, 25] }] };
             expect(solidPlanProblems(good, { chat })).toEqual([]);
             const knobHints = [];
-            expect(solidPlanProblems({ ...good, parts: [...good.parts, { name: 'knob', sits_on: 'handle' }] }, { chat }, knobHints)).toEqual(['knob has no size: give its size in mm.']);
+            expect(solidPlanProblems({ ...good, parts: [...good.parts, { name: 'knob', sits_on: 'handle' }] }, { chat }, knobHints)).toEqual([]);
+            expect(knobHints).toContain('knob has no size: give its size in mm.');
+            // A job may name its parts in other words (legs for leg, lip for front lip): it still fits, with no note.
+            const loose = [];
+            expect(solidPlanProblems({ ...good, works: [{ job: 'folds', parts: ['bases'], how: 'by hand' }] }, { chat }, loose)).toEqual([]);
+            expect(loose.some((one) => /needs/.test(one))).toBe(false);
+            expect(solidPlanProblems({ ...good, parts: [good.parts[0]] }, { chat })).toEqual(['Plan every part, at least two: an object is the parts that make it, each with a name, shape, size and what it sits on.']);
             expect(knobHints).toContain("knob sits on handle, which names no planned part: the build's contact check will show whether it really rests on something.");
             // Scripts are for online services and models of 60 billion parameters or more.
             expect(['qwen3-coder:30b', 'mistral-small3.2:24b', 'gpt-oss:120b', 'anthropic/claude-haiku-4.5'].map((model) => writesScripts({ model }))).toEqual([false, false, true, true]);
