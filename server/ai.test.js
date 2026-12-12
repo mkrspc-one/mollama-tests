@@ -16,7 +16,7 @@ import { Server } from '../../server/server.js';
 import { Rental } from '../../server/models/ai.model.js';
 import { Connection } from '../../server/models/user.model.js';
 import { ChatAsset } from '../../server/models/ai.model.js';
-import { setHyperstackFetch, setRunpodFetch, machinePrefix } from '../../server/middleware/ai.middleware.js';
+import { setHyperstackFetch, setRunpodFetch, machinePrefix, fitPictures } from '../../server/middleware/ai.middleware.js';
 import { balanceOf, addCredit, charge, settle } from '../../server/controllers/billing.controller.js';
 import { RENTAL_RULES, rentalsOn, rentalsSafeHere, cardKey, rentalPrice, rentalSpent, watchRentals, sweepRentals, compareRentals } from '../../server/controllers/ai.controller.js';
 import { getNotificationService } from '../../server/middleware/app.middleware.js';
@@ -15179,6 +15179,16 @@ describe('Tool servers', () => {
 });
 
 describe('Online model providers', () => {
+    test('a request too large for an online service leaves its oldest pictures out until it fits', () => {
+        const picture = (n) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${'A'.repeat(n)}` } });
+        const body = { messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }, picture(500000)] }, { role: 'user', content: [picture(500000), picture(300000)] }] };
+        expect(fitPictures(body)).toBe(1);
+        expect(Buffer.byteLength(JSON.stringify(body))).toBeLessThan(900 * 1024);
+        expect(body.messages[1].content[1].type).toBe('image_url');
+        expect(body.messages[0].content[1].text).toMatch(/left out so the request fits/);
+        const small = { messages: [{ role: 'user', content: [picture(1000)] }] };
+        expect(fitPictures(small)).toBe(0);
+    });
     const any = { validateStatus: () => true };
     const api = '/api/v1/providers';
     const asked = [];
