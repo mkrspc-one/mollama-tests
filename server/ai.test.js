@@ -8136,6 +8136,10 @@ ${NOTHING_CAME}`);
             expect(made.script.match(/export_stl\(/g)).toHaveLength(1);
             expect(made.script).toContain('export_stl(result, "output/cadpart-0.stl")');
             expect(made.script).not.toContain('export_step(');
+            // A size under a shorter name counts when it names one size and no other; an unclear one is said, not guessed.
+            const short = cadPartScript('compression-spring', { make: 'spring', wire: 1.5, length: 30, outer: 12, on: { part: 'base' } }, 'output/cadpart-0.stl');
+            expect(short.used).toEqual(['wire read as wire_d', 'length read as free_length', 'wire_d 1.5', 'free_length 30', 'outer not used (its sizes are wire_d, coil_d, free_length, pitch)']);
+            expect(short.script).toMatch(/^free_length = 30 /m);
 
             // The engine takes the built part as triangles from its STL file and places it like any other part.
             const skill = fileURLToPath(new URL('../../server/instructions/library/mollama/mollama-solidline/', import.meta.url));
