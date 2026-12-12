@@ -7356,11 +7356,14 @@ ${NOTHING_CAME}`);
             expect(stabilityOf({ parts: [{ name: 'foot', mass: 1, size: [10, 10, 2], min: [0, 0, 0] }, { name: 'arm', mass: 50, size: [10, 10, 10], min: [200, 0, 20] }] }).tips).toBe(true);
         });
 
-        test('Solidline is built in stages: a plan checked against the request first, scripts only for large models, and the build held against the photograph', () => {
+        test('Solidline is built in stages: a plan checked for its structure first, the words of the request only a hint, scripts only for large models, and the build held against the photograph', () => {
             const chat = { messages: [{ role: 'user', content: 'Make a folding laptop stand as a Solidline assembly: a base plate, a top plate joined to the base by two hinges along the back edge, and a support leg hinged under the top plate that props it up at about 20 degrees.' }] };
-            // A slab and a stick is sent back: the request names hinges and a leg the plan does not have.
+            // Words never hold a plan back: parts the request names but the plan lacks are a hint beside it. What holds it
+            // back is its structure: a size for every part and a real part for it to sit on.
             const slab = { size: '280 x 220 x 30', does: 'holds a laptop', works: [{ job: 'holds the laptop', parts: ['top'], how: 'it lies on it' }], parts: [{ name: 'base', size: '280 x 220 x 5' }, { name: 'top', size: '280 x 220 x 5', sits_on: 'base' }] };
-            expect(solidPlanProblems(slab, { chat })).toEqual(['The request names a hinge, a leg, but the plan has no part for them.']);
+            const hints = [];
+            expect(solidPlanProblems(slab, { chat }, hints)).toEqual([]);
+            expect(hints).toEqual(['The request names a hinge, a leg, but the plan has no part for them.']);
             // A plan with every part, its size, what it sits on and each job with its parts and how is accepted.
             const good = { size: '280 x 220 x 120', does: 'Tilts a laptop to about 20 degrees on a leg', works: [{ job: 'holds the laptop', parts: ['top plate', 'lip'], how: 'it rests on the top plate against the lip' }, { job: 'sets the angle', parts: ['support leg'], how: 'the leg props the top plate' }], parts: [{ name: 'base plate', size: '280 x 220 x 6' }, { name: 'hinge', size: '280 x 12 x 12', sits_on: 'base plate' }, { name: 'top plate', size: '280 x 210 x 5', sits_on: 'hinge' }, { name: 'lip', size: '260 x 6 x 12', sits_on: 'top plate' }, { name: 'support leg', size: '180 x 60 x 4', sits_on: 'top plate' }], moves: [{ part: 'top plate', range: [0, 25] }] };
             expect(solidPlanProblems(good, { chat })).toEqual([]);
