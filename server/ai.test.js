@@ -8025,6 +8025,15 @@ ${NOTHING_CAME}`);
                 const loose = await run([['solid_parts', { name: 'plate', steps: [{ make: 'plate', shape: 'box', size: [40, 40, 5], on: { part: null, face: 'bottom' } }, { make: 'peg', shape: 'cylinder', radius: 3, height: 5, on: { part: 'plate', face: 'top' } }, { do: 'cut', with: ['peg'] }] }]]);
                 expect(loose.told).toMatch(/on names no part, so it stands on the ground/);
                 expect(loose.told).toMatch(/\(do cut\): no from was named, so it works on peg, the part made last/);
+                // An empty change sent again and again after the object is shown (Devstral: 25 times) ends the reply on the third.
+                const tile = ['solid_parts', { name: 'tile', steps: [{ make: 'tile', shape: 'box', size: [40, 40, 4] }, { make: 'peg', shape: 'cylinder', size: [6, 5], on: { part: 'tile', face: 'top' } }] }];
+                state.chatCalls.length = 0;
+                state.toolPlan = [[tile], [['solid_change', {}]], [['solid_change', {}]], [['solid_change', {}]], [['solid_change', {}]]];
+                state.replyPlan = [];
+                await send(chat.id, { content: 'make me a tile' });
+                expect(state.chatCalls.length).toBeLessThanOrEqual(5);
+                expect(String(state.chatCalls[0] && JSON.stringify(state.chatCalls.at(-1).messages.at(-1).content))).toMatch(/Nothing to change was given/);
+                state.toolPlan = [];
                 // Holes placed at 0 (Devstral) are one hole in the middle.
                 const middle = await run([['solid_parts', { name: 'plate', steps: [{ make: 'plate', shape: 'box', size: [40, 40, 5] }, { do: 'holes', part: 'plate', diameter: 4, at: 0 }] }]]);
                 expect(middle.told).toMatch(/do holes on plate: at 0 read as \[\[0,0\]\]/);
