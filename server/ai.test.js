@@ -7739,6 +7739,10 @@ ${NOTHING_CAME}`);
                 const swung = await run([['solid_build', { name: 'piston', parts: 'piston: 20 x 20 x 10\nrod: 60 x 6 x 4', size: '70 x 30 x 10', code: swing }]]);
                 expect(swung.told).not.toMatch(/pass into each other/);
                 expect(swung.told).toMatch(/piston has the room rod moves through cut out/);
+                // A bare shaft standing well out of the top with nothing on its end (it reads as a syringe) is sent back once.
+                const syringe = "const body = P.cyl(20, 100);\nconst shaft = P.cyl(2, 160).move(0, 0, 0);\nreturn [P.part('body', body), P.part('shaft', shaft)];";
+                const poked = await run([['solid_build', { name: 'mill', parts: 'body: 40 x 40 x 100\nshaft: 4 x 4 x 160', size: '40 x 40 x 160', code: syringe }]]);
+                expect(poked.told).toMatch(/shaft sticks out 60 mm above the rest of the object with nothing on its end/);
                 // Two moving joints in a circle (the fork hung on the plate and the plate on the fork): the plate, made first,
                 // stays put and the joint hanging it is left out.
                 const circle = "const plate = P.box(60, 60, 5);\nconst fork = P.box(20, 20, 30).move(0, 0, 5);\nP.hinge('swivel', 'plate', 'fork', { at: [0, 0, 5], axis: [0, 0, 1] });\nP.hinge('back', 'fork', 'plate', { at: [0, 0, 5], axis: [0, 0, 1] });\nP.study('turn', { swivel: [0, 90] }, { frames: 5 });\nreturn [P.part('plate', plate), P.part('fork', fork)];";
@@ -8020,6 +8024,10 @@ ${NOTHING_CAME}`);
                 const loose = await run([['solid_parts', { name: 'plate', steps: [{ make: 'plate', shape: 'box', size: [40, 40, 5], on: { part: null, face: 'bottom' } }, { make: 'peg', shape: 'cylinder', radius: 3, height: 5, on: { part: 'plate', face: 'top' } }, { do: 'cut', with: ['peg'] }] }]]);
                 expect(loose.told).toMatch(/on names no part, so it stands on the ground/);
                 expect(loose.told).toMatch(/\(do cut\): no from was named, so it works on peg, the part made last/);
+                // Holes placed at 0 (Devstral) are one hole in the middle.
+                const middle = await run([['solid_parts', { name: 'plate', steps: [{ make: 'plate', shape: 'box', size: [40, 40, 5] }, { do: 'holes', part: 'plate', diameter: 4, at: 0 }] }]]);
+                expect(middle.told).toMatch(/do holes on plate: at 0 read as \[\[0,0\]\]/);
+                expect(middle.told).toMatch(/plate: [^\n]*hole through \(Ø4\)/);
                 // A link's end given as a part's name is that part's centre.
                 const named = await run([['solid_parts', { name: 'crank', steps: [{ make: 'base', shape: 'box', size: [80, 30, 4] }, { make: 'pin', shape: 'cylinder', radius: 2, height: 6, on: { part: 'base', face: 'top', offset: [-20, 0, 0] } }, { make: 'rod', shape: 'link', from: 'pin', to: [20, 0, 7], width: 6, thickness: 3 }] }]]);
                 expect(named.told).toMatch(/from "pin" read as the centre of pin, \[-20, 0, 7\]/);
