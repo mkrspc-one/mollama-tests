@@ -2982,11 +2982,14 @@ describe('Chat endpoints', () => {
             // Asked again up to three times, told why from the second; a fourth unreadable call stops it, and the person is
             // told what happened instead of "a problem it did not explain".
             state.chatCalls.length = 0;
-            state.streamErrors = [unreadable, unreadable, unreadable, 'error parsing tool call: raw=\'{"code": \' err=unexpected end of JSON input'];
-            state.replyPlan = ['Let me build', 'Let me build', 'Let me build', 'Let me build'];
+            // Twice unreadable, the functions are offered in words for the rest of the reply (Mollama reads the calls).
+            state.streamErrors = [unreadable, unreadable, unreadable, unreadable, unreadable, 'error parsing tool call: raw=\'{"code": \' err=unexpected end of JSON input'];
+            state.replyPlan = ['Let me build', 'Let me build', 'Let me build', 'Let me build', 'Let me build', 'Let me build'];
             const twice = await send(chat.id, { content: 'build it again' });
-            expect(state.chatCalls).toHaveLength(4);
-            expect(state.chatCalls[2].messages.at(-1).content).toMatch(/^Your last function call could not be read/);
+            expect(state.chatCalls).toHaveLength(6);
+            expect(String(state.chatCalls[1].messages[0].content)).not.toContain('You can call the functions listed below');
+            expect(String(state.chatCalls[2].messages[0].content)).toContain('You can call the functions listed below');
+            expect(state.chatCalls[4].messages.at(-1).content).toMatch(/^Your last function call could not be read/);
             expect(twice.events.at(-1)).toMatchObject({ type: 'error', code: 'CALL_UNREADABLE', message: 'The model tried to use a function but wrote the request so that it could not be read.' });
             state.streamErrors = [];
             state.replyPlan = [];
@@ -3110,6 +3113,8 @@ describe('Chat endpoints', () => {
             expect(callResidue('{"name": "fly_to_the_moon", "parameters": {"speed": 3}}')).toEqual({ text: '', removed: true });
             expect(callResidue('Here.\n<save_notes text="x"/>')).toEqual({ text: 'Here.', removed: true });
             expect(callResidue('nope[ARGS]{"a": 1} done')).toEqual({ text: 'done', removed: true });
+            // A code block of call marks is a call, not code (Mistral wrapped its worded call in one).
+            expect(callResidue('Here is the call:\n```javascript\nsolid_parts> <arg name="name">caster</arg>\n```\nDone.')).toEqual({ text: 'Here is the call:\n\nDone.', removed: true });
             // A call written as labelled lines (llama3.2:3b, asked for a story, 2026-12-05) goes, with the bare name after it.
             expect(callResidue('SKILL: run_program\n\nPARAMETERS:\nprogram: write_long_story\ninput: lighthouse keeper\n\nrun_program')).toEqual({ text: '', removed: true });
             expect(callResidue('Story first.\n\nTOOL: open_skill\nARGUMENTS:\nskill: Visual Explainer\n\nThe end.')).toEqual({ text: 'Story first.\n\nThe end.', removed: true });
@@ -7386,6 +7391,14 @@ ${NOTHING_CAME}`);
             expect(written.text).not.toContain('```');
             expect(scriptAsBuild(['```python', cad, '```'].join('\n'), [fn('hairline_build')]).calls).toEqual([]);
             expect(scriptAsBuild(['```python', 'print(1)', '```'].join('\n'), [fn('cad_build')]).calls).toEqual([]);
+            // A Solidline parts form or plan written as JSON in the reply is the call it was meant to be; the outermost
+            // object counts, so a plan inside keeps the size around it.
+            const formWritten = scriptAsBuild('Here is the updated form:\n```json\n{ "name": "caster", "steps": [{"make": "plate", "shape": "box", "size": [10, 10, 2]}] }\n```', [fn('solid_parts'), fn('solid_plan')]);
+            expect(formWritten.calls[0].function.name).toBe('solid_parts');
+            expect(formWritten.text).toBe('Here is the updated form:');
+            const planWritten = scriptAsBuild('Plan:\n```json\n{ "size": "75 x 50 x 100", "plan": { "does": "rolls", "parts": [{"name": "plate"}] } }\n```', [fn('solid_parts'), fn('solid_plan')]);
+            expect(planWritten.calls[0].function).toEqual({ name: 'solid_plan', arguments: { size: '75 x 50 x 100', does: 'rolls', parts: [{ name: 'plate' }] } });
+            expect(scriptAsBuild('{ "name": "x" }', [fn('solid_parts')]).calls).toEqual([]);
             // Slips a change leaves in a Solidline script are mended before it runs: the last of a declaration written twice
             // stays, and a second list of parts after the returned one goes.
             expect(solidSlips(["const B = P.box(1, 1, 1);", "const B = P.box(2, 2, 2);", "return [", "  P.part('b', B),", "];", "  P.part('b', B),", "];"].join('\n'))).toEqual({ code: ["const B = P.box(2, 2, 2);", "return [", "  P.part('b', B),", "];"].join('\n'), said: ['B'], tail: true, stripped: 0 });
@@ -7991,6 +8004,10 @@ ${NOTHING_CAME}`);
                 expect(unknown.told).toMatch(/step 2 \(make blob\): shape "blobby" is not known; shapes are box, cylinder/);
                 expect(unknown.told).toContain('solid_change by part name');
                 expect(unknown.told).not.toMatch(/Line \d|line \d/);
+                // "on" with no part stands on the ground, and a cut naming no part cuts the part made last.
+                const loose = await run([['solid_parts', { name: 'plate', steps: [{ make: 'plate', shape: 'box', size: [40, 40, 5], on: { part: null, face: 'bottom' } }, { make: 'peg', shape: 'cylinder', radius: 3, height: 5, on: { part: 'plate', face: 'top' } }, { do: 'cut', with: ['peg'] }] }]]);
+                expect(loose.told).toMatch(/on names no part, so it stands on the ground/);
+                expect(loose.told).toMatch(/\(do cut\): no from was named, so it works on peg, the part made last/);
                 // A link's end given as a part's name is that part's centre.
                 const named = await run([['solid_parts', { name: 'crank', steps: [{ make: 'base', shape: 'box', size: [80, 30, 4] }, { make: 'pin', shape: 'cylinder', radius: 2, height: 6, on: { part: 'base', face: 'top', offset: [-20, 0, 0] } }, { make: 'rod', shape: 'link', from: 'pin', to: [20, 0, 7], width: 6, thickness: 3 }] }]]);
                 expect(named.told).toMatch(/from "pin" read as the centre of pin, \[-20, 0, 7\]/);
