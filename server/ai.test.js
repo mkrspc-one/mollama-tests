@@ -7740,6 +7740,10 @@ ${NOTHING_CAME}`);
                 const swung = await run([['solid_build', { name: 'piston', parts: 'piston: 20 x 20 x 10\nrod: 60 x 6 x 4', size: '70 x 30 x 10', code: swing }]]);
                 expect(swung.told).not.toMatch(/pass into each other/);
                 expect(swung.told).toMatch(/piston has the room rod moves through cut out/);
+                // A wheel standing half through its plate is not one whole object, and is held back.
+                const through = "const plate = P.box(100, 100, 5);\nconst wheel = P.cyl(25, 10).turn(90, 0, 0).move(0, 0, -20);\nreturn [P.part('plate', plate), P.part('wheel', wheel)];";
+                const crossed = await run([['solid_build', { name: 'caster', parts: 'plate: 100 x 100 x 5\nwheel: 50 x 10 x 50', size: '100 x 100 x 50', code: through }]]);
+                expect(crossed.told).toMatch(/^FAILED[^\n]*(plate and wheel|wheel and plate) pass into each other where they stand/);
                 // A bare shaft standing well out of the top with nothing on its end (it reads as a syringe) is sent back once.
                 const syringe = "const body = P.cyl(20, 100);\nconst shaft = P.cyl(2, 160).move(0, 0, 0);\nreturn [P.part('body', body), P.part('shaft', shaft)];";
                 const poked = await run([['solid_build', { name: 'mill', parts: 'body: 40 x 40 x 100\nshaft: 4 x 4 x 160', size: '40 x 40 x 160', code: syringe }]]);
@@ -7815,10 +7819,11 @@ ${NOTHING_CAME}`);
                 expect(play.studies[0].frames[18].crank).toBeCloseTo(91.268, 2);
 
                 // Links put in one layer pass into each other: the first collision is told with the joint values, the
-                // parts, how deep and where; the whole object is still shown, with the collision as what to improve.
+                // parts, how deep and where. Links in one layer already overlap where they stand, so the object is not whole
+                // and is held back; the collision as it moves comes with it.
                 const layered = await run([['solid_change', { change: [{ find: 'const rocker = P.link(O4, B, W, T, { z: 2 * T + 1 });', replace: 'const rocker = P.link(O4, B, W, T, { z: T + 0.5 });' }] }]]);
-                expect(layered.told).toMatch(/^Built four_bar/);
-                expect(layered.told).toMatch(/To improve: In "turn" coupler and rocker pass into each other at crank = 0° \(position 1 of 72\), [\d.]+ mm deep, [\d.]+ mm³, around \[/);
+                expect(layered.told).toMatch(/^FAILED \(attempt 1 of 8\): coupler and rocker pass into each other where they stand/);
+                expect(layered.told).toMatch(/In "turn" coupler and rocker pass into each other at crank = 0° \(position 1 of 72\), [\d.]+ mm deep, [\d.]+ mm³, around \[/);
 
                 // A loop whose pin is not where its parts meet is told so.
                 const off = await run([['solid_change', { change: [{ find: "P.loop('B', 'coupler', 'rocker', { at: B, axis: [0, 0, 1] });", replace: "P.loop('B', 'coupler', 'rocker', { at: [B[0] + 20, B[1], 0], axis: [0, 0, 1] });" }, { find: 'const rocker = P.link(O4, B, W, T, { z: T + 0.5 });', replace: 'const rocker = P.link(O4, B, W, T, { z: 2 * T + 1 });' }] }]]);
